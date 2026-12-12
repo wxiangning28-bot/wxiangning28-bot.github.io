@@ -1,0 +1,2957 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<!-- 仟禧广告图标：紫红色底白色“仟”字，记账本页面自己的图标声明都在这里（favicon + manifest）。
+     重要限制（2026-12-12 核实）：通过 muse.ai/s/... 公开链接打开时，记账本是嵌在 Muse 分享页
+     里层的一层页面；华为等浏览器「添加到主屏幕」只读最外层分享页的图标，不读里层页面的
+     favicon/manifest，所以主屏幕上显示的是 Muse 图标，删掉重加、清缓存都不会变成“仟”字。
+     这不是缓存问题，页面内改任何图标声明都改变不了外层分享页的图标。
+     下面这些声明只在记账本页面本身是顶层页面时生效（例如把页面放到自己的网址下打开），
+     那时浏览器就会读到“仟”字图标。页面底部「主屏幕图标」一节写了真正可行的办法。 -->
+<link rel="icon" type="image/png" sizes="512x512" href="assets/qian-icon-512-v20261212.png?v=20261212">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/qian-icon-192-v20261212.png?v=20261212">
+<link rel="shortcut icon" type="image/png" href="assets/qian-icon-192-v20261212.png?v=20261212">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/qian-apple-touch-icon-v20261212.png?v=20261212">
+<link rel="manifest" href="assets/manifest-v20261212.webmanifest?v=20261212">
+<meta name="apple-mobile-web-app-title" content="仟禧广告记账本">
+<meta name="application-name" content="仟禧广告记账本">
+<meta name="mobile-web-app-capable" content="yes">
+<meta property="og:title" content="仟禧广告 · 客户记账本">
+<meta property="og:image" content="assets/qian-icon-512-v20261212.png?v=20261212">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="assets/qian-icon-512-v20261212.png?v=20261212">
+<meta name="theme-color" content="#c2185b">
+<title>仟禧广告 · 客户记账本</title>
+<!-- 不加载任何网络字体：国内网络连不上 Google 字体会让页面长时间白屏；直接用手机自带字体（华为鸿蒙字体/苹方/雅黑），打开即显示。 -->
+<style>
+:root{
+  --bg:#f5f5f7; --surface:#ffffff; --surface2:#fafafb; --ink:#171a23; --muted:#6d7282;
+  --line:#e6e6ea; --navy:#0f1119; --navy2:#1a1d2a; --red:#c93a2e; --red-soft:#faecea;
+  --teal:#0e7c66; --teal-soft:#e4f1ed; --amber:#a8740f; --amber-soft:#f7edd8;
+  --blue:#3d5a99; --blue-soft:#e9edf5; --brand:#c2185b; --gold:#b9975b;
+  --shadow:0 1px 2px rgba(20,22,30,.03),0 8px 24px rgba(20,22,30,.04);
+  --radius:20px;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font-family:-apple-system,"HarmonyOS Sans SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC","Noto Sans SC",sans-serif;
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  -webkit-font-smoothing:antialiased;
+}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+button,[role="button"],select,input,textarea{min-height:2.75rem}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding:20px 18px 56px}
+
+/* ---------- summary band ---------- */
+.band{
+  position:relative;overflow:hidden;border-radius:26px;color:#f4f6fb;
+  background:
+    radial-gradient(560px 300px at 88% -40%, rgba(240,68,46,.55), transparent 62%),
+    radial-gradient(480px 320px at -10% 130%, rgba(10,155,125,.45), transparent 60%),
+    linear-gradient(135deg,var(--navy2),var(--navy) 65%);
+  padding:26px 28px 24px;box-shadow:var(--shadow);
+}
+.band::after{
+  content:"";position:absolute;inset:0;pointer-events:none;opacity:.16;
+  background-image:linear-gradient(rgba(255,255,255,.5) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.5) 1px,transparent 1px);
+  background-size:44px 44px;
+  -webkit-mask-image:linear-gradient(100deg,transparent 45%,#000);mask-image:linear-gradient(100deg,transparent 45%,#000);
+}
+.band-top{position:relative;z-index:1;display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between}
+.brand h1{font-family:"Songti SC","STSong","Noto Serif CJK SC","Noto Serif SC","SimSun",serif;font-weight:900;font-size:clamp(30px,5vw,42px);letter-spacing:.06em;margin:0;line-height:1.15;color:#e83e8c}
+.brand p{margin:4px 0 0;color:#b9c3d9;font-size:14px;letter-spacing:.35em;font-weight:700}
+@media (max-width:640px){.brand{width:100%}.brand p{letter-spacing:.25em}}
+.month-nav{display:flex;align-items:center;gap:8px}
+.month-nav button{
+  width:40px;height:40px;border-radius:12px;border:1px solid rgba(255,255,255,.28);
+  background:rgba(255,255,255,.08);color:#fff;font-size:18px;line-height:1;
+}
+.month-nav button:hover{background:rgba(255,255,255,.18)}
+.month-label{font-family:"Songti SC","STSong","Noto Serif CJK SC","Noto Serif SC","SimSun",serif;font-weight:900;font-size:clamp(22px,4vw,30px);letter-spacing:.02em;min-width:8.5em;text-align:center}
+.band-sub{color:#b9c3d9;font-size:13px;margin-top:2px;text-align:center}
+.band-actions{position:relative;z-index:1;display:flex;flex-wrap:wrap;gap:8px}
+.btn{
+  border:1px solid var(--line);background:var(--surface);border-radius:12px;
+  padding:9px 16px;font-weight:700;font-size:14px;display:inline-flex;align-items:center;gap:7px;
+}
+.btn:hover{border-color:var(--muted)}
+.btn svg{width:16px;height:16px;flex:none}
+.btn-ghost{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.3);color:#fff}
+.btn-ghost:hover{background:rgba(255,255,255,.2);border-color:rgba(255,255,255,.5)}
+.btn-primary{background:var(--red);border-color:var(--red);color:#fff}
+.btn-primary:hover{background:#d63a26;border-color:#d63a26}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.band-grid{position:relative;z-index:1;display:grid;grid-template-columns:1.35fr 1fr 1fr 1fr;gap:14px;margin-top:24px}
+.stat{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:16px 18px;backdrop-filter:blur(4px)}
+.stat .k{font-size:13px;color:#b9c3d9;display:flex;align-items:center;gap:7px}
+.dot{width:9px;height:9px;border-radius:3px;flex:none}
+.dot-in{background:#2fc7a5}.dot-out{background:#ff6a55}.dot-bal{background:#f5c04e}.dot-pend{background:#7ba2ff}
+.stat .v{font-family:"Songti SC","STSong","Noto Serif CJK SC","Noto Serif SC","SimSun",serif;font-weight:900;font-size:clamp(22px,3.4vw,32px);margin-top:6px;letter-spacing:.01em;word-break:break-all}
+.stat .v small{font-size:.55em;font-weight:700;color:#b9c3d9;margin-right:2px}
+.stat .s{font-size:12.5px;color:#9fb0cc;margin-top:5px;line-height:1.5}
+.stat-hero{background:rgba(255,255,255,.11)}
+.neg{color:#ff9a8a!important}
+
+/* ---------- daily / monthly toggle & daily summary ---------- */
+.period-box{display:flex;flex-direction:column;align-items:center;gap:10px}
+.mode-seg{display:flex;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:3px;gap:3px}
+.mode-seg button{border:0;background:transparent;color:#dbe3f2;border-radius:999px;padding:7px 22px;font-weight:900;font-size:14px;min-height:38px}
+.mode-seg button[aria-pressed="true"]{background:#fff;color:var(--navy)}
+.day-tools{display:flex;gap:8px;align-items:center}
+.day-tools input,.day-tools button{
+  border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:#fff;
+  border-radius:12px;padding:8px 13px;font-size:14px;font-weight:700;color-scheme:dark;min-height:42px;
+}
+.day-tools button:hover{background:rgba(255,255,255,.2)}
+.daily-card{margin-top:18px}
+.daily-head{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:flex-start}
+.daily-row{display:grid;grid-template-columns:1.25fr 1fr 1fr 1fr .55fr;gap:8px;align-items:center;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:transparent;padding:12px 6px;font-size:13.5px;min-height:50px;border-radius:10px}
+button.daily-row:hover{background:var(--surface2)}
+.daily-row.selected{background:var(--blue-soft)}
+.daily-row .d{font-weight:900;font-size:14.5px}
+.daily-row .d small{display:block;color:var(--muted);font-weight:700;font-size:11.5px;margin-top:2px}
+.daily-row .num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.daily-row .profit{font-family:"Songti SC","STSong","Noto Serif CJK SC","Noto Serif SC","SimSun",serif;font-weight:900;font-size:15.5px}
+.daily-head-row{font-weight:900;color:var(--muted);font-size:12.5px;padding:8px 6px;min-height:0}
+.daily-total{border-bottom:0;border-top:2px solid var(--line);font-weight:900}
+.today-tag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:900;background:var(--amber-soft);color:var(--amber);margin-left:6px;vertical-align:2px}
+.trend.daily{gap:2px}
+.trend.daily .trend-slot,.trend.daily .trend-bar{width:7px}
+.trend.daily .trend-bars{gap:2px}
+.trend.daily .trend-profit{display:none}
+.trend.daily .trend-lab{font-size:10.5px}
+@media (max-width:640px){
+  .daily-row{grid-template-columns:1.15fr 1fr 1fr 1fr;font-size:12.5px;padding:11px 4px}
+  .daily-row .hide-m{display:none}
+  .trend.daily .trend-slot,.trend.daily .trend-bar{width:5px}
+  .mode-seg button{padding:7px 18px}
+}
+
+/* ---------- clients ---------- */
+.clients-card{margin-top:18px}
+.clients-head{display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;align-items:flex-start}
+.create-client{display:flex;gap:9px;flex:1;max-width:460px;min-width:260px}
+.create-client input{flex:1;min-width:0;border:1px solid var(--line);background:var(--surface2);border-radius:12px;padding:11px 13px;font-size:15px}
+.client-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:12px;margin-top:16px}
+.client-card{position:relative;min-width:0;border:1.5px solid var(--line);border-radius:16px;background:var(--surface2);transition:border-color .15s,background .15s}
+.client-card:hover{border-color:var(--muted)}
+.client-card.selected{border-color:var(--red);background:var(--surface);box-shadow:var(--shadow)}
+.client-main{display:block;width:100%;text-align:left;border:0;background:transparent;padding:16px;min-height:44px}
+.client-top{display:flex;align-items:center;gap:11px}
+.avatar{width:42px;height:42px;border-radius:13px;flex:none;display:grid;place-items:center;color:#fff;font-family:"Songti SC","STSong","Noto Serif CJK SC","Noto Serif SC","SimSun",serif;font-weight:900;font-size:18px}
+.client-name{font-weight:900;font-size:16.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.client-sub{color:var(--muted);font-size:12px;margin-top:2px}
+.client-nums{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px;font-size:12px;color:var(--muted)}
+.client-nums b{display:block;font-size:15.5px;color:var(--ink);font-family:"Songti SC","STSong","Noto Serif CJK SC","Noto Serif SC","SimSun",serif;margin-top:2px}
+.client-nums .pos{color:var(--teal)} .client-nums .negc{color:var(--red)}
+.client-alt{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:12px;padding-top:11px;border-top:1px dashed var(--line);font-size:12px;color:var(--muted)}
+.client-alt b{color:var(--ink);font-family:"Songti SC","STSong","Noto Serif CJK SC","Noto Serif SC","SimSun",serif;font-size:13.5px}
+.client-alt .pos{color:var(--teal)} .client-alt .negc{color:var(--red)}
+.invoice-badge{display:inline-block;margin-top:12px;border-radius:999px;padding:3px 10px;font-size:11.5px;font-weight:900;background:var(--amber-soft);color:var(--amber)}
+.invoice-badge.ok{background:var(--teal-soft);color:var(--teal)}
+.invoice-badge.wait{background:var(--blue-soft);color:var(--blue)}
+.invoice-badge.neutral{background:var(--surface2);color:var(--muted)}
+.badge-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.badge-row .invoice-badge{margin-top:0}
+.pill.settled-in{background:var(--teal-soft);color:var(--teal)}
+.confirm-pay{margin-top:9px;border:0;background:var(--teal);color:#fff;border-radius:999px;
+  padding:8px 16px;font-weight:900;font-size:13px;min-height:38px}
+.confirm-pay:hover{filter:brightness(1.07)}
+.confirm-pay.out-pay{background:var(--red)}
+.status-hint{margin:8px 2px 0;font-size:12.5px;line-height:1.6;color:var(--muted)}
+.client-edit{position:absolute;top:8px;right:8px}
+.no-clients{border:1.5px dashed var(--line);border-radius:16px;padding:22px;text-align:center;color:var(--muted);font-size:14px;line-height:1.75;margin-top:16px}
+.client-detail{margin-top:16px;border:1.5px solid var(--red);border-radius:18px;padding:18px;background:linear-gradient(135deg,var(--red-soft),var(--surface) 55%)}
+.client-detail h3{font-family:"Songti SC","STSong","Noto Serif CJK SC","Noto Serif SC","SimSun",serif;font-size:22px;font-weight:900;margin:0}
+.client-detail .detail-sub{color:var(--muted);font-size:13px;margin-top:4px;line-height:1.6}
+.detail-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}
+.detail-stat{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:13px 15px}
+.detail-stat .k{font-size:12.5px;color:var(--muted);font-weight:700}
+.detail-stat .v{font-family:"Songti SC","STSong","Noto Serif CJK SC","Noto Serif SC","SimSun",serif;font-weight:900;font-size:clamp(18px,2.6vw,24px);margin-top:4px;word-break:break-all}
+.detail-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:16px;align-items:center}
+.rename-wrap{display:flex;gap:8px;flex:1;min-width:240px}
+.rename-wrap input{flex:1;min-width:0;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:10px 13px;font-size:14.5px}
+.pill.inv-ok{background:var(--teal-soft);color:var(--teal)}
+.pill.inv-no{background:var(--amber-soft);color:var(--amber)}
+.pill.inv-na{background:var(--surface2);color:var(--muted)}
+@media (max-width:640px){
+  .client-grid{grid-template-columns:1fr 1fr;gap:10px}
+  .client-main{padding:13px}
+  .detail-stats{grid-template-columns:1fr 1fr}
+  .create-client{max-width:none;flex-direction:column}
+  .create-client .btn{justify-content:center}
+}
+
+/* ---------- overview & uninvoiced ---------- */
+.quick-nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.quick-nav button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:8px 16px;font-weight:900;font-size:13.5px;min-height:40px}
+.quick-nav button:hover{border-color:var(--red);color:var(--red)}
+.client-search{margin-top:16px;position:relative}
+.client-search input{width:100%;border:1px solid var(--line);background:var(--surface2);border-radius:12px;padding:11px 13px 11px 38px;font-size:15px}
+.client-search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:17px;height:17px;color:var(--muted)}
+.overview-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;margin-top:18px;align-items:start}
+.overview-grid>*{min-width:0}
+.ov-row{display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr 1fr;gap:8px;align-items:center;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:transparent;padding:12px 4px;font-size:13.5px;min-height:48px}
+button.ov-row:hover{background:var(--surface2)}
+.ov-head{font-weight:900;color:var(--muted);font-size:12.5px;padding:8px 4px}
+.ov-row .nm{font-weight:900;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov-row .num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.ov-row .profit{font-family:"Songti SC","STSong","Noto Serif CJK SC","Noto Serif SC","SimSun",serif;font-weight:900;font-size:15.5px}
+.ov-total{border-bottom:0;border-top:2px solid var(--line);font-weight:900}
+.uninv-total{display:flex;justify-content:space-between;align-items:baseline;background:var(--amber-soft);border-radius:14px;padding:14px 16px;margin-bottom:8px}
+.uninv-total b{font-family:"Songti SC","STSong","Noto Serif CJK SC","Noto Serif SC","SimSun",serif;font-size:22px;color:var(--amber)}
+.uninv-list{max-height:380px;overflow-y:auto}
+.uninv-item{display:flex;gap:10px;align-items:center;padding:12px 2px;border-bottom:1px solid var(--line)}
+.uninv-item:last-child{border-bottom:0}
+.uninv-main{flex:1;min-width:0}
+.uninv-title{font-weight:900;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.uninv-meta{color:var(--muted);font-size:12.5px;margin-top:2px}
+.mark-btn{flex:none;border:1px solid var(--teal);color:var(--teal);background:var(--teal-soft);border-radius:999px;padding:7px 13px;font-weight:900;font-size:12.5px;min-height:38px}
+/* 未开发票：并入每家客户自己的详情里，不再单独成块 */
+.client-uninv{margin-top:20px;border-top:1px solid var(--line);padding-top:16px}
+.client-uninv-head{display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:space-between;align-items:baseline}
+.client-uninv-head h4{font-family:"Songti SC","STSong","Noto Serif CJK SC","Noto Serif SC","SimSun",serif;font-size:16.5px;font-weight:900;margin:0;letter-spacing:.04em}
+.client-uninv-head .sum{font-size:13px;color:var(--muted);font-weight:700}
+.client-uninv-head .sum b{font-family:"Songti SC","STSong","Noto Serif CJK SC","Noto Serif SC","SimSun",serif;font-size:17px;color:var(--amber)}
+.client-uninv-empty{color:var(--muted);font-size:13.5px;line-height:1.7;margin:10px 0 2px}
+.client-uninv .uninv-list{max-height:320px}
+@media (max-width:900px){.overview-grid{grid-template-columns:1fr}}
+@media (max-width:640px){
+  .ov-row{grid-template-columns:1.15fr 1fr 1fr 1fr;font-size:12.5px}
+  .ov-row .hide-m{display:none}
+}
+
+/* ---------- todos & board ---------- */
+.top-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;margin-top:18px;align-items:start}
+.top-grid>*{min-width:0}
+.board-wrap{margin-top:18px}
+.todo-form{display:grid;grid-template-columns:1fr auto;gap:9px}
+.todo-form input,.todo-form select{border:1px solid var(--line);background:var(--surface2);border-radius:12px;padding:11px 13px;font-size:14.5px;min-width:0;width:100%}
+.todo-form .todo-title{grid-column:1/-1}
+.todo-item{display:flex;gap:11px;align-items:center;padding:12px 2px;border-bottom:1px solid var(--line)}
+.todo-item:last-child{border-bottom:0}
+.todo-item label{display:flex;gap:11px;align-items:center;flex:1;min-width:0;cursor:pointer;min-height:40px}
+.todo-item input[type="checkbox"]{width:22px;height:22px;flex:none;accent-color:var(--teal);min-height:22px}
+.todo-text{font-weight:700;font-size:14.5px;word-break:break-word}
+.todo-item.done .todo-text{color:var(--muted);text-decoration:line-through}
+.todo-meta{color:var(--muted);font-size:12.5px;margin-top:2px}
+.due-badge{flex:none;border-radius:999px;padding:3px 10px;font-size:11.5px;font-weight:900;background:var(--surface2);color:var(--muted)}
+.due-badge.overdue{background:var(--red-soft);color:var(--red)}
+.due-badge.today{background:var(--amber-soft);color:var(--amber)}
+.board{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
+.board-col{background:var(--surface2);border:1px solid var(--line);border-radius:16px;padding:13px;min-height:104px}
+.board-col h3{font-size:13.5px;font-weight:900;margin:0 0 10px;display:flex;justify-content:space-between;color:var(--muted)}
+.board-chip{display:block;width:100%;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:10px 12px;margin-bottom:8px;min-height:44px}
+.board-chip:hover{border-color:var(--red)}
+.board-chip b{font-size:14.5px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.board-chip span{font-size:12px;color:var(--muted)}
+.board-empty{color:var(--muted);font-size:12.5px}
+.stage-pill{display:inline-block;border-radius:999px;padding:2px 9px;font-size:11.5px;font-weight:900;background:var(--blue-soft);color:var(--blue);margin-left:8px;vertical-align:2px}
+.client-info-form{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.client-info-form input,.client-info-form select,.client-info-form textarea{width:100%;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:10px 13px;font-size:14.5px}
+.client-info-form textarea{grid-column:1/-1;min-height:56px;resize:vertical}
+.client-info-form label{font-size:12.5px;font-weight:700;color:var(--muted);display:block;margin-bottom:5px}
+@media (max-width:900px){.top-grid{grid-template-columns:1fr}.board{grid-template-columns:repeat(3,1fr)}}
+@media (max-width:640px){.board{grid-template-columns:1fr 1fr;gap:9px}.client-info-form{grid-template-columns:1fr}}
+
+/* ---------- layout ---------- */
+.grid{display:grid;grid-template-columns:380px minmax(0,1fr);gap:18px;margin-top:18px;align-items:start}
+.grid>*{min-width:0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:22px;min-width:0}
+.card h2{font-family:"Songti SC","STSong","Noto Serif CJK SC","Noto Serif SC","SimSun",serif;font-size:19px;font-weight:900;margin:0 0 4px}
+.card .hint{color:var(--muted);font-size:13px;line-height:1.6;margin:0 0 16px}
+.form-card{position:sticky;top:16px}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--surface2);border:1px solid var(--line);border-radius:14px;padding:4px;gap:4px}
+.seg button{border:0;background:transparent;border-radius:10px;padding:10px;font-weight:900;font-size:15px;color:var(--muted)}
+.seg button[aria-pressed="true"].seg-in{background:var(--teal);color:#fff}
+.seg button[aria-pressed="true"].seg-out{background:var(--red);color:#fff}
+.field{margin-top:14px}
+.field label{display:block;font-size:13px;font-weight:700;color:var(--muted);margin-bottom:6px}
+.field input,.field select,.field textarea{
+  width:100%;border:1px solid var(--line);background:var(--surface2);border-radius:12px;
+  padding:11px 13px;font-size:15px;
+}
+.field textarea{min-height:64px;resize:vertical}
+.amount-wrap{position:relative}
+.amount-wrap span{position:absolute;left:14px;top:50%;transform:translateY(-50%);font-family:"Songti SC","STSong","Noto Serif CJK SC","Noto Serif SC","SimSun",serif;font-weight:900;font-size:20px;color:var(--muted)}
+.amount-wrap input{padding-left:38px;font-family:"Songti SC","STSong","Noto Serif CJK SC","Noto Serif SC","SimSun",serif;font-weight:900;font-size:26px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chips button{
+  border:1px solid var(--line);background:var(--surface2);border-radius:999px;
+  padding:7px 13px;font-size:13.5px;font-weight:700;min-height:38px;color:var(--muted);
+}
+.chips button[aria-pressed="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.form-actions{display:flex;gap:10px;margin-top:20px}
+.form-actions .btn-primary{flex:1;justify-content:center;padding:13px;font-size:16px;border-radius:14px}
+.err{display:none;margin-top:12px;background:var(--red-soft);color:var(--red);border-radius:10px;padding:10px 13px;font-size:13.5px;font-weight:700}
+.err.show{display:block}
+.save-note{margin-top:14px;font-size:12.5px;color:var(--muted);line-height:1.65;border-top:1px dashed var(--line);padding-top:12px}
+
+/* ---------- list ---------- */
+.toolbar{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin-bottom:6px}
+.search{flex:1;min-width:170px;position:relative}
+.search input{width:100%;border:1px solid var(--line);background:var(--surface2);border-radius:12px;padding:11px 13px 11px 38px;font-size:14.5px}
+.search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:17px;height:17px;color:var(--muted)}
+.toolbar select{border:1px solid var(--line);background:var(--surface2);border-radius:12px;padding:10px 12px;font-size:14px;font-weight:700}
+.list-count{color:var(--muted);font-size:13px;margin:10px 2px 4px}
+.day-head{display:flex;justify-content:space-between;align-items:baseline;padding:16px 2px 8px;border-bottom:1px solid var(--line)}
+.day-head b{font-family:"Songti SC","STSong","Noto Serif CJK SC","Noto Serif SC","SimSun",serif;font-size:15px}
+.day-head span{font-size:12.5px;color:var(--muted)}
+.entry{display:flex;gap:13px;align-items:center;padding:14px 2px;border-bottom:1px solid var(--line)}
+.entry:last-child{border-bottom:0}
+.badge{
+  width:46px;height:46px;border-radius:14px;flex:none;display:grid;place-items:center;
+  font-family:"Songti SC","STSong","Noto Serif CJK SC","Noto Serif SC","SimSun",serif;font-weight:900;font-size:19px;
+}
+.badge.in{background:var(--teal-soft);color:var(--teal)}
+.badge.out{background:var(--red-soft);color:var(--red)}
+.entry-main{flex:1;min-width:0}
+.entry-title{font-weight:900;font-size:15.5px;line-height:1.5;overflow-wrap:anywhere}
+.entry-meta{color:var(--muted);font-size:12.5px;margin-top:3px;line-height:1.55;word-break:break-word}
+.pill{display:inline-block;border-radius:999px;padding:2px 9px;font-size:11.5px;font-weight:900;vertical-align:1px;margin-left:6px}
+.pill.done{background:var(--surface2);color:var(--muted)}
+.pill.pend{background:var(--amber-soft);color:var(--amber)}
+.entry-amt{text-align:right;flex:none}
+.entry-amt .amt{font-family:"Songti SC","STSong","Noto Serif CJK SC","Noto Serif SC","SimSun",serif;font-weight:900;font-size:18px}
+.amt.in{color:var(--teal)}.amt.out{color:var(--red)}
+.entry-ops{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;margin-top:4px}
+.icon-btn{
+  border:0;background:transparent;color:var(--muted);border-radius:9px;
+  min-width:36px;min-height:36px;display:inline-grid;place-items:center;padding:6px;font-size:12.5px;font-weight:700;
+}
+.icon-btn:hover{background:var(--surface2);color:var(--ink)}
+.icon-btn svg{width:16px;height:16px}
+.icon-btn.danger-confirm{background:var(--red);color:#fff;padding:6px 10px}
+/* 修改 / 删除：带文字的按钮，记错了一眼就能找到 */
+.entry-ops{gap:7px;margin-top:8px}
+.edit-btn,.del-btn{
+  border-radius:999px;padding:7px 15px;font-weight:900;font-size:13px;min-height:38px;
+  display:inline-flex;align-items:center;gap:5px;white-space:nowrap;
+}
+.edit-btn{background:var(--blue-soft);border:1.5px solid var(--blue);color:var(--blue)}
+.edit-btn:hover{filter:brightness(.97)}
+.edit-btn svg{width:14px;height:14px;flex:none}
+.del-btn{background:transparent;border:1.5px solid var(--line);color:var(--muted)}
+.del-btn:hover{color:var(--red);border-color:var(--red)}
+.del-btn.danger-confirm{background:var(--red);border-color:var(--red);color:#fff}
+.entry.editing{background:var(--blue-soft);border-radius:14px;padding-left:10px;padding-right:10px;margin:0 -10px}
+.pill.editing-pill{background:var(--blue);color:#fff}
+.form-card.editing{border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-soft),var(--shadow)}
+.edit-banner{
+  background:var(--blue-soft);color:var(--blue);border:1.5px solid var(--blue);
+  border-radius:12px;padding:11px 14px;font-size:13.5px;font-weight:700;line-height:1.65;margin-bottom:16px;
+}
+.uninv-actions{display:flex;gap:7px;flex:none;flex-wrap:wrap;justify-content:flex-end}
+@media (max-width:640px){.uninv-item{flex-wrap:wrap}.uninv-main{flex:1 1 52%}}
+.empty{text-align:center;padding:44px 18px 38px}
+.empty-art{width:150px;height:104px;margin:0 auto 16px;display:block}
+.empty h3{font-family:"Songti SC","STSong","Noto Serif CJK SC","Noto Serif SC","SimSun",serif;font-size:19px;margin:0 0 8px}
+.empty p{color:var(--muted);font-size:14px;line-height:1.75;margin:0 auto;max-width:420px}
+.empty .btn{margin-top:18px}
+
+/* ---------- insights ---------- */
+.insights{margin-top:18px}
+#catBars{display:grid;grid-template-columns:1fr 1fr;gap:0 30px}
+#catBars .insight-empty{grid-column:1/-1}
+@media (max-width:900px){#catBars{grid-template-columns:1fr}}
+.bar-row{display:grid;grid-template-columns:86px 1fr auto;gap:10px;align-items:center;padding:7px 0;font-size:13.5px}
+.bar-row .cat{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar-track{height:12px;border-radius:6px;background:var(--surface2);overflow:hidden}
+.bar-fill{height:100%;border-radius:6px;min-width:4px}
+.bar-row .val{font-variant-numeric:tabular-nums;color:var(--muted);font-weight:700;white-space:nowrap}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:12.5px;color:var(--muted);margin-bottom:10px;font-weight:700}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
+.trend-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:2px 0 14px}
+.trend-sum{background:var(--surface2);border:1px solid var(--line);border-radius:14px;padding:11px 13px;min-width:0}
+.trend-sum .k{font-size:12.5px;color:var(--muted);font-weight:700;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.trend-sum .v{font-family:"Songti SC","STSong","Noto Serif CJK SC","Noto Serif SC","SimSun",serif;font-weight:900;font-size:clamp(16px,2.2vw,21px);margin-top:3px;word-break:break-all}
+.trend{display:flex;gap:6px}
+.trend-col{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center}
+.trend-plot{position:relative;width:100%;height:150px}
+.trend-zero{position:absolute;left:0;right:0;height:1px;background:var(--line)}
+.trend-bars{position:absolute;inset:0;display:flex;justify-content:center;gap:3px}
+.trend-slot{position:relative;width:12px;height:100%;flex:none}
+.trend-bar{position:absolute;left:0;width:12px;border-radius:4px 4px 0 0;min-height:3px}
+.trend-bar.neg-bar{border-radius:0 0 4px 4px;border:1px solid var(--amber);border-top:0;background:repeating-linear-gradient(45deg,var(--amber) 0 4px,transparent 4px,transparent 7px)}
+.trend-lab{font-size:12.5px;color:var(--muted);font-weight:700;white-space:nowrap;margin-top:7px}
+.trend-lab.current{color:var(--ink)}
+.trend-profit{font-size:11px;color:var(--muted);white-space:nowrap;margin-top:2px;font-variant-numeric:tabular-nums}
+.trend-profit.neg-p{color:var(--red);font-weight:700}
+@media (max-width:640px){.trend-slot,.trend-bar{width:9px}.trend-plot{height:132px}.trend-sum{padding:9px 10px}.trend-sum .v{font-size:15px}}
+.insight-empty{color:var(--muted);font-size:14px;line-height:1.7;padding:14px 0 6px}
+
+/* ---------- toast / 记一笔按钮（页面内居中，紧贴待办下方） ---------- */
+.record-cta{display:flex;justify-content:center;margin-top:12px}
+.record-btn{
+  background:var(--red);color:#fff;border:0;border-radius:999px;padding:14px 48px;
+  font-weight:900;font-size:17px;box-shadow:0 12px 28px rgba(240,68,46,.35);min-height:54px;
+  white-space:nowrap;
+}
+.record-btn:hover{filter:brightness(1.06)}
+.record-btn:active{transform:scale(.97)}
+.trend-card{margin-top:14px}
+.toast{
+  position:fixed;left:50%;bottom:calc(24px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  transform:translate(-50%,16px);background:var(--ink);color:var(--surface);
+  padding:12px 20px;border-radius:999px;font-weight:700;font-size:14px;opacity:0;pointer-events:none;
+  transition:opacity .25s,transform .25s;z-index:50;box-shadow:var(--shadow);max-width:92vw;text-align:center;
+}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+footer{color:var(--muted);font-size:12.5px;text-align:center;margin-top:26px;line-height:1.8}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.toast{transition:none}}
+
+@media (max-width:900px){
+  .grid{grid-template-columns:1fr}
+  .form-card{position:static;order:2}
+  .list-card{order:1}
+  .insights{grid-template-columns:1fr}
+}
+@media (max-width:640px){
+  .wrap{padding:12px 12px 48px}
+  .band{padding:20px 16px;border-radius:22px}
+  .band-grid{grid-template-columns:1fr 1fr;gap:10px}
+  .stat-hero{grid-column:1/-1}
+  .band-grid .stat:last-child{grid-column:1/-1}
+  .month-label{min-width:0;font-size:21px}
+  .band-actions{width:100%}
+  .band-actions .btn{flex:1;justify-content:center;padding:9px 6px;font-size:13px}
+  .card{padding:18px 16px}
+  .two{grid-template-columns:1fr 1fr;gap:10px}
+  .entry{gap:10px}
+  .badge{width:42px;height:42px}
+  .entry-amt .amt{font-size:16.5px}
+}
+/* ---------- 传图识别 / 表格导入 ---------- */
+.record-cta{flex-wrap:wrap;gap:12px}
+.import-cta-btn{
+  background:var(--surface);color:var(--blue);border:2px solid var(--blue);border-radius:999px;
+  padding:13px 34px;font-weight:900;font-size:16px;min-height:54px;white-space:nowrap;
+  display:inline-flex;align-items:center;gap:8px;
+}
+.import-cta-btn svg{width:19px;height:19px}
+.import-cta-btn:hover{background:var(--blue-soft)}
+.import-card{margin-top:12px;border:1.5px solid var(--blue);padding:14px 16px}
+.import-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.import-head h2{font-size:16px;margin:0}
+.import-head .hint{margin:2px 0 0;font-size:12.5px}
+.import-close{flex:none;border:1px solid var(--line);background:var(--surface2);border-radius:999px;
+  padding:6px 14px;font-weight:900;font-size:13px;min-height:38px;color:var(--muted)}
+.import-close:hover{color:var(--ink);border-color:var(--muted)}
+.dropzone{
+  border:1.5px dashed var(--blue);border-radius:14px;background:var(--blue-soft);
+  padding:12px 14px;cursor:pointer;display:flex;align-items:center;gap:12px;text-align:left;
+}
+.dropzone:hover,.dropzone.drag{filter:brightness(.98);border-style:solid}
+.dropzone svg{width:26px;height:26px;color:var(--blue);flex:none}
+.dropzone b{font-size:15px;display:block;line-height:1.4}
+.dropzone span{color:var(--muted);font-size:12.5px;line-height:1.5;display:block}
+.import-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;align-items:center}
+.import-actions .btn{min-height:40px;padding:7px 13px;font-size:13px;border-radius:999px}
+.import-date{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--muted);margin-left:auto}
+.import-date input{border:1px solid var(--line);background:var(--surface2);border-radius:10px;padding:7px 9px;font-size:13.5px;color:var(--ink);min-height:40px}
+.ocr-status{margin-top:10px;font-size:13.5px;font-weight:700;line-height:1.65}
+.ocr-status:empty{display:none}
+.ocr-bar{height:8px;border-radius:6px;background:var(--surface2);overflow:hidden;margin-top:6px}
+.ocr-bar i{display:block;height:100%;background:var(--blue);border-radius:6px;transition:width .3s}
+.import-preview-img{max-width:100%;max-height:170px;border-radius:12px;border:1px solid var(--line);margin-top:10px;display:block}
+.ocr-text{width:100%;min-height:72px;border:1px solid var(--line);background:var(--surface2);
+  border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.6;resize:vertical;margin-top:6px}
+.import-label{font-size:13px;font-weight:700;color:var(--muted);margin-top:12px;display:block}
+.import-rows{margin-top:8px;display:grid;gap:8px}
+.import-row{border:1.5px solid var(--line);border-radius:14px;background:var(--surface2);padding:10px 12px}
+.import-row-grid{display:grid;grid-template-columns:1.4fr 1fr 1fr auto;gap:9px;align-items:end}
+.import-row label{font-size:12px;font-weight:700;color:var(--muted);display:block;margin-bottom:4px}
+.import-row input,.import-row select{width:100%;border:1px solid var(--line);background:var(--surface);
+  border-radius:10px;padding:10px 11px;font-size:14.5px;min-width:0}
+.import-row .row-name{font-weight:900}
+.import-row-sub{display:flex;flex-wrap:wrap;gap:9px;margin-top:9px;align-items:end}
+.import-row-sub>div{flex:1;min-width:140px}
+.import-row .profit-note{font-size:12.5px;color:var(--muted);font-weight:700;padding-bottom:12px}
+.import-row .profit-note.warn{color:var(--amber)}
+.import-summary{margin-top:10px;background:var(--teal-soft);border-radius:12px;padding:11px 13px;
+  font-size:13.5px;font-weight:700;line-height:1.7}
+.import-summary b{font-family:"Songti SC","STSong","Noto Serif CJK SC","Noto Serif SC","SimSun",serif}
+.import-confirm{width:100%;justify-content:center;padding:12px;font-size:15.5px;border-radius:12px;margin-top:10px}
+@media (max-width:640px){
+  .import-row-grid{grid-template-columns:1fr 1fr}
+  .import-row-grid .del-cell{grid-column:1/-1}
+  .import-row-grid .del-btn{width:100%;justify-content:center}
+  .record-btn{padding:14px 34px}
+  .import-cta-btn{padding:13px 26px}
+  .import-date{margin-left:0}
+  .import-card{padding:13px 12px}
+}
+/* ---------- 精致化视觉层：深墨 + 香槟金细线 + 紫红品牌色，克制留白 ---------- */
+body{letter-spacing:.01em}
+.wrap{max-width:1120px;padding:28px 22px 72px}
+.card{padding:26px;border-radius:var(--radius)}
+.card h2{font-size:20px;letter-spacing:.04em;margin-bottom:6px}
+.card .hint{font-size:13.5px;line-height:1.7;margin-bottom:18px}
+.top-grid,.clients-card,.overview-grid,.board-wrap,.grid,.insights,.daily-card{margin-top:22px}
+.grid{gap:22px}.overview-grid{gap:22px}
+.btn{border-radius:999px;padding:9px 18px;font-weight:700}
+.btn-primary{background:var(--ink);border-color:var(--ink)}
+.btn-primary:hover{background:#2a2e3a;border-color:#2a2e3a}
+:focus-visible{outline-color:var(--brand);outline-width:2px}
+
+/* 顶部总览：浅色底、细线条，不用大色块 */
+.band{
+  border-radius:24px;padding:34px 36px 30px;color:var(--ink);
+  background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);
+}
+.band::after{display:none}
+.brand h1{letter-spacing:.14em;color:#d81e6a}
+.brand p{color:var(--muted);font-size:12.5px;letter-spacing:.55em;margin-top:8px;font-weight:500}
+.month-label{color:var(--ink)}
+.band-sub,.stat .k,.stat .v small{color:var(--muted)}
+.stat .s{color:var(--muted)}
+.mode-seg{background:var(--surface2);border-color:var(--line)}
+.mode-seg button{color:var(--muted)}
+.mode-seg button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.month-nav button{border-color:var(--line);background:var(--surface);color:var(--ink);border-radius:50%}
+.month-nav button:hover{background:var(--surface2)}
+.day-tools input,.day-tools button{border-color:var(--line);background:var(--surface);color:var(--ink);color-scheme:light}
+.day-tools button:hover{background:var(--surface2)}
+.btn-ghost{background:var(--surface);border-color:var(--line);color:var(--ink)}
+.btn-ghost:hover{background:var(--surface2);border-color:#cfcfd6}
+.band-grid{gap:14px;margin-top:30px}
+.stat{background:var(--surface2);border:1px solid var(--line);border-radius:16px;padding:18px 20px;backdrop-filter:none}
+.stat-hero{background:#fdf4f8;border-color:#f2d7e3}
+.stat .v{font-variant-numeric:tabular-nums;margin-top:8px;color:var(--ink)}
+.neg{color:var(--red)!important}
+.dot{width:7px;height:7px;border-radius:50%}
+.dot-in{background:var(--teal)}.dot-out{background:var(--red)}.dot-bal{background:var(--brand)}.dot-pend{background:var(--blue)}
+
+/* 记一笔 / 传图识别 */
+.record-cta{margin-top:22px;gap:14px}
+.record-btn{
+  background:var(--brand);padding:15px 54px;font-size:16.5px;letter-spacing:.1em;
+  box-shadow:0 8px 20px rgba(194,24,91,.18);
+}
+.record-btn:hover{filter:brightness(1.07)}
+.import-cta-btn{
+  background:var(--surface);color:var(--ink);border:1px solid var(--line);
+  padding:14px 34px;font-size:15.5px;letter-spacing:.06em;
+}
+.import-cta-btn svg{color:var(--blue)}
+.import-cta-btn:hover{background:var(--surface2);border-color:#cfcfd6}
+.import-cta-btn[aria-expanded="true"]{background:var(--blue-soft);border-color:var(--blue)}
+.import-card{border-color:var(--line)}
+.dropzone{border-color:var(--blue);background:var(--surface2)}
+.dropzone:hover,.dropzone.drag{background:var(--blue-soft)}
+
+/* 客户与看板 */
+.client-grid{gap:14px}
+.client-card{background:var(--surface);border-width:1px;border-radius:18px}
+.client-card:hover{border-color:#cfcfd6}
+.client-card.selected{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand),var(--shadow)}
+.avatar{border-radius:50%}
+.client-detail{border:1px solid var(--line);border-top:2px solid var(--brand);background:var(--surface);padding:22px}
+.detail-stat{background:var(--surface2);border-color:transparent}
+.quick-nav button{font-weight:700}
+.quick-nav button:hover{border-color:var(--brand);color:var(--brand)}
+.board-col{background:var(--surface2);border-color:transparent;border-radius:18px;padding:15px}
+.board-chip{border-color:transparent;box-shadow:0 1px 3px rgba(15,17,25,.06)}
+.board-chip:hover{border-color:var(--brand)}
+.client-search input,.search input,.toolbar select,
+.create-client input,.todo-form input,.todo-form select{border-radius:999px;background:var(--surface2)}
+.client-search input,.search input{padding-left:40px}
+.create-client input{padding-left:18px}
+.todo-form input,.todo-form select{padding-left:16px}
+
+/* 表单与明细 */
+.field input,.field select,.field textarea,
+.client-info-form input,.client-info-form select,.client-info-form textarea,
+.rename-wrap input{border-radius:12px}
+.field label{letter-spacing:.06em}
+.seg{border-radius:999px;padding:4px}
+.seg button{border-radius:999px}
+.seg button[aria-pressed="true"].seg-out{background:var(--red)}
+.chips button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink)}
+.badge{border-radius:50%}
+.entry{padding:16px 2px}
+.entry-amt .amt,.client-nums b,.detail-stat .v,.ov-row .profit,
+.daily-row .profit,.trend-sum .v{font-variant-numeric:tabular-nums}
+.edit-btn{background:var(--blue-soft);border-color:transparent}
+.trend-card{margin-top:22px}
+.trend-sum{background:var(--surface2);border-color:transparent}
+.uninv-total{background:var(--amber-soft)}
+footer{margin-top:36px;letter-spacing:.14em;font-size:12px}
+.toast{background:var(--ink);color:#fff}
+
+/* ---------- 待收款提醒 / 每月对账单 ---------- */
+.btn-brand{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn-brand:hover{filter:brightness(1.07);border-color:var(--brand)}
+.pending-box{margin-top:22px;border-top:1px solid var(--line);padding-top:18px}
+.pending-head{display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:space-between;align-items:baseline}
+.pending-head h3{font-family:"Songti SC","STSong","Noto Serif CJK SC","Noto Serif SC","SimSun",serif;font-size:16.5px;font-weight:900;margin:0;letter-spacing:.04em}
+.pending-sum{font-size:13px;color:var(--muted);font-weight:700}
+.pending-sum b{font-family:"Songti SC","STSong","Noto Serif CJK SC","Noto Serif SC","SimSun",serif;font-size:17px;color:var(--blue)}
+.pending-sum .over{color:var(--red)}
+.pending-list{max-height:360px;overflow-y:auto}
+.pending-item{display:flex;gap:10px;align-items:center;padding:12px 2px;border-bottom:1px solid var(--line)}
+.pending-item:last-child{border-bottom:0}
+.pending-main{flex:1;min-width:0}
+.pending-title{font-weight:900;font-size:14.5px;line-height:1.55;overflow-wrap:anywhere}
+.pending-meta{color:var(--muted);font-size:12.5px;margin-top:2px;line-height:1.55}
+.age-badge{display:inline-block;border-radius:999px;padding:2px 9px;font-size:11.5px;font-weight:900;background:var(--blue-soft);color:var(--blue);margin-left:6px;vertical-align:1px;white-space:nowrap}
+.age-badge.warn{background:var(--amber-soft);color:var(--amber)}
+.age-badge.over{background:var(--red-soft);color:var(--red)}
+.pending-amt{font-family:"Songti SC","STSong","Noto Serif CJK SC","Noto Serif SC","SimSun",serif;font-weight:900;font-size:16px;white-space:nowrap;color:var(--blue)}
+.pending-amt.over{color:var(--red)}
+.invoice-badge.over{background:var(--red-soft);color:var(--red)}
+.pill.pend-over{background:var(--red-soft);color:var(--red)}
+.statement-box{margin-top:18px;border:1px solid var(--line);border-radius:16px;background:var(--surface2);padding:18px}
+.statement-head{display:flex;flex-wrap:wrap;gap:8px 14px;justify-content:space-between;align-items:baseline}
+.statement-head h4{font-family:"Songti SC","STSong","Noto Serif CJK SC","Noto Serif SC","SimSun",serif;font-size:16.5px;font-weight:900;margin:0;letter-spacing:.04em}
+.statement-head .sum{font-size:13px;color:var(--muted);font-weight:700}
+.statement-text{white-space:pre-wrap;overflow-wrap:anywhere;font-family:inherit;font-size:14px;line-height:1.85;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;margin:14px 0 0}
+.statement-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px}
+@media (max-width:640px){.pending-item{flex-wrap:wrap}.pending-main{flex:1 1 52%}.statement-box{padding:14px}}
+
+@media (max-width:640px){
+  .wrap{padding:14px 12px 56px}
+  .band{padding:26px 20px 22px;border-radius:22px}
+  .band::after{inset:7px;border-radius:16px}
+  .band-grid{margin-top:22px;gap:10px}
+  .card{padding:20px 16px}
+  .top-grid,.clients-card,.overview-grid,.board-wrap,.grid,.insights,.daily-card,.trend-card{margin-top:16px}
+  .record-cta{margin-top:16px}
+  .record-btn{padding:14px 40px}
+  .import-cta-btn{padding:13px 28px}
+  .band-actions .btn{white-space:nowrap;padding:9px 4px;font-size:12.5px}
+}
+/* ---------- 主屏幕图标说明 ---------- */
+.icon-note{margin-top:22px}
+.icon-note-body{display:flex;gap:18px;align-items:flex-start}
+.icon-note-img{width:76px;height:76px;border-radius:18px;flex:none;border:1px solid var(--line)}
+.icon-note-body p{margin:0 0 10px;font-size:14px;line-height:1.8;color:var(--ink)}
+.icon-note-body ol{margin:0 0 12px;padding-left:1.3em;font-size:14px;line-height:1.85}
+.icon-note-body li{margin-bottom:8px}
+.icon-note .btn{text-decoration:none}
+@media (max-width:640px){.icon-note{margin-top:16px}.icon-note-body{gap:13px}.icon-note-img{width:60px;height:60px;border-radius:14px}}
+@media print{
+  .form-card,.toolbar,.record-cta,.band-actions,.entry-ops,footer,.import-card,.icon-note{display:none!important}
+  body{background:#fff}.grid{grid-template-columns:1fr}.wrap{padding:0}
+  .card,.band{box-shadow:none}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- 本月总览 -->
+  <section class="band" aria-label="账目总览">
+    <div class="band-top">
+      <div class="brand">
+        <h1>仟禧广告</h1>
+        <p>客户记账本</p>
+      </div>
+      <div class="period-box">
+        <div class="mode-seg" role="group" aria-label="按日或按月查看">
+          <button type="button" id="modeDay" aria-pressed="false">每日</button>
+          <button type="button" id="modeMonth" aria-pressed="true">每月</button>
+        </div>
+        <div class="month-nav">
+          <button type="button" id="prevMonth" aria-label="上个月">‹</button>
+          <div>
+            <div class="month-label" id="monthLabel">—</div>
+            <div class="band-sub" id="bandSub">按月查看 · 利润自动计算</div>
+          </div>
+          <button type="button" id="nextMonth" aria-label="下个月">›</button>
+        </div>
+        <div class="day-tools" id="dayTools" hidden>
+          <input type="date" id="dayPicker" aria-label="选择要查看的日期">
+          <button type="button" id="goToday">回到今天</button>
+        </div>
+      </div>
+      <div class="band-actions">
+        <button type="button" class="btn btn-ghost" id="exportExcel">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4.5-4.5M12 15 7.5 10.5M4 20h16"/></svg>
+          <span id="exportExcelLabel">导出本月 Excel</span>
+        </button>
+        <button type="button" class="btn btn-ghost" id="backupBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h8V4M8 20v-7h8v7"/></svg>
+          备份账本
+        </button>
+        <button type="button" class="btn btn-ghost" id="importBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3m0 0 4.5 4.5M12 3 7.5 7.5M4 20h16"/></svg>
+          导入恢复
+        </button>
+        <input type="file" id="importFile" accept=".json,application/json" hidden>
+      </div>
+    </div>
+    <div class="band-grid">
+      <div class="stat stat-hero">
+        <div class="k"><span class="dot dot-bal"></span><span id="statBalanceLabel">本月总利润</span></div>
+        <div class="v" id="statBalance">¥0</div>
+        <div class="s" id="statMargin">记下第一笔后，这里会算出结余和利润率</div>
+      </div>
+      <div class="stat">
+        <div class="k"><span class="dot dot-in"></span><span id="statIncomeLabel">本月收入</span></div>
+        <div class="v" id="statIncome">¥0</div>
+        <div class="s" id="statIncomeCount">0 笔</div>
+      </div>
+      <div class="stat">
+        <div class="k"><span class="dot dot-out"></span><span id="statExpenseLabel">本月支出</span></div>
+        <div class="v" id="statExpense">¥0</div>
+        <div class="s" id="statExpenseCount">0 笔</div>
+      </div>
+      <div class="stat">
+        <div class="k"><span class="dot dot-pend"></span>待收 / 待付</div>
+        <div class="v" id="statPending">¥0</div>
+        <div class="s" id="statPendingDetail">暂无未结清的款项</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 待办（置顶） -->
+  <div class="top-grid">
+    <section class="card" id="todoCard" aria-label="待办提醒">
+      <h2>待办提醒</h2>
+      <p class="hint" id="todoHint">跟进客户、开发票截止、催尾款……记下来，逾期会标红。</p>
+      <form class="todo-form" id="todoForm">
+        <input class="todo-title" id="todoTitle" type="text" placeholder="比如：给客户A开发票 / 跟进客户B报价" maxlength="80" aria-label="待办事项">
+        <input id="todoDate" type="date" aria-label="截止日期">
+        <select id="todoClient" aria-label="关联客户"></select>
+        <button type="submit" class="btn btn-primary" style="grid-column:1/-1;justify-content:center">＋ 添加待办</button>
+      </form>
+      <div id="todoList" style="margin-top:10px"></div>
+      <!-- 待收款提醒：自动汇总还没确认收款的收入，满 7 天标红 -->
+      <div class="pending-box" id="pendingBox" aria-label="待收款提醒">
+        <div class="pending-head">
+          <h3>待收款提醒</h3>
+          <span class="pending-sum" id="pendingSum"></span>
+        </div>
+        <p class="hint" style="margin:4px 0 6px">记了收入还没确认收款的都在这里，满 7 天还没到账会标红，记得催一下。钱到账后点「确认收款」，就会从这里划掉。</p>
+        <div id="pendingList"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- 记一笔按钮：紧贴待办事项下方，页面内居中（非悬浮） -->
+  <div class="record-cta">
+    <button type="button" class="record-btn" id="recordBtn">＋ 记一笔</button>
+    <button type="button" class="import-cta-btn" id="importCtaBtn" aria-expanded="false" aria-controls="importCard">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13.5" r="3.5"/></svg>
+      传图识别
+    </button>
+  </div>
+
+  <!-- 传图识别 / 表格导入：默认收起，点上方按钮才展开 -->
+  <section class="card import-card" id="importCard" aria-label="传图识别导入" hidden>
+    <div class="import-head">
+      <div>
+        <h2>传图识别</h2>
+        <p class="hint">认出每家客户的收入、成本和发票，先核对再入账。</p>
+      </div>
+      <button type="button" class="import-close" id="importCloseBtn">收起</button>
+    </div>
+    <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="选择表格图片进行识别">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13.5" r="3.5"/></svg>
+      <div>
+        <b>传表格图片，自动识别</b>
+        <span>拍照 / 截图 / 拖入 / 粘贴图片，拍正拍全更准</span>
+      </div>
+    </div>
+    <input type="file" id="importImgFile" accept="image/*" hidden>
+    <input type="file" id="importTableFile" accept=".xlsx,.xls,.csv,.tsv,.txt" hidden>
+    <div class="import-actions">
+      <button type="button" class="btn" id="pickTableBtn">Excel / CSV</button>
+      <button type="button" class="btn" id="pasteTextBtn">粘贴文字</button>
+      <button type="button" class="btn" id="sampleTableBtn">看示例</button>
+      <label class="import-date">入账日期 <input type="date" id="importDate" aria-label="导入账目的日期"></label>
+    </div>
+    <div class="ocr-status" id="ocrStatus" role="status" aria-live="polite"></div>
+    <img class="import-preview-img" id="importPreviewImg" alt="你上传的表格图片预览" hidden>
+    <div id="ocrTextWrap" hidden>
+      <label class="import-label" for="ocrText">识别出的文字（认错的地方直接在这里改，改完点「重新识别成账目」）</label>
+      <textarea class="ocr-text" id="ocrText" placeholder="比如：&#10;客户A 12000 4500 7500 已开票&#10;客户B 8600 3200 5400 未开票"></textarea>
+      <div class="import-actions">
+        <button type="button" class="btn btn-primary" id="reparseBtn">重新识别成账目</button>
+      </div>
+    </div>
+    <div id="importResult"></div>
+  </section>
+
+  <!-- 走势（记一笔按钮下方）：每日模式为近14天，每月模式为近六个月 -->
+  <section class="card trend-card" id="trendCard" aria-label="走势">
+    <h2 id="trendTitle">近六个月走势</h2>
+    <p class="hint" id="trendHint">收入、成本和利润放在一起看，起伏一目了然。</p>
+    <div class="trend-summary" id="trendSummary"></div>
+    <div class="legend"><span><i style="background:var(--teal)"></i>收入</span><span><i style="background:var(--red)"></i>成本</span><span><i style="background:var(--amber)"></i>利润</span></div>
+    <div class="trend" id="trend"></div>
+  </section>
+
+  <!-- 每日汇总 -->
+  <section class="card daily-card" id="dailyCard" aria-label="每日汇总">
+    <div class="daily-head">
+      <div>
+        <h2>每日汇总</h2>
+        <p class="hint" id="dailyHint" style="margin-bottom:0">这个月每一天的收入、支出和利润，点某一天就能只看那天的账。</p>
+      </div>
+      <button type="button" class="btn" id="dailyBackMonth" hidden>看整月</button>
+    </div>
+    <div id="dailyBody"></div>
+  </section>
+
+  <!-- 大客户模块 -->
+  <section class="card clients-card" id="clientsCard" aria-label="大客户模块">
+    <div class="clients-head">
+      <div>
+        <h2>大客户模块</h2>
+        <p class="hint" style="margin-bottom:0">每家客户单独一个模块，卡片上每日和本月的消费、成本、利润、未开票都能一眼看到。点进一家客户，就能看他每天的明细、还没开发票的每一笔，还能生成每月对账单，复制发给客户核对。</p>
+      </div>
+      <form class="create-client" id="createClientForm">
+        <input id="newClientName" type="text" placeholder="新客户名称，比如：客户A" maxlength="30" aria-label="新客户名称">
+        <button type="submit" class="btn btn-primary">＋ 新建客户</button>
+      </form>
+    </div>
+    <div class="quick-nav" aria-label="快速跳转">
+      <button type="button" data-goto="todoCard">待办提醒</button>
+      <button type="button" data-goto="pendingBox">待收款提醒</button>
+      <button type="button" data-goto="trendCard">走势</button>
+      <button type="button" data-goto="dailyCard">每日汇总</button>
+      <button type="button" data-goto="clientsCard">大客户模块</button>
+      <button type="button" data-goto="overviewCard">客户总览</button>
+      <button type="button" data-goto="boardCard">项目看板</button>
+      <button type="button" data-goto="importCard">传图识别</button>
+      <button type="button" data-goto="formCard">记一笔</button>
+    </div>
+    <div class="client-search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
+      <input id="clientSearch" type="search" placeholder="搜索客户名称，快速找到某一家…" aria-label="搜索客户">
+    </div>
+    <div id="clientGrid"></div>
+    <div id="clientDetail"></div>
+  </section>
+
+  <div class="overview-grid">
+    <section class="card" id="overviewCard" aria-label="客户总览">
+      <h2>客户总览</h2>
+      <p class="hint" id="overviewHint">各客户本月收入、成本与利润（利润 = 收入 − 成本），点一行进入该客户。</p>
+      <div id="overviewBody"></div>
+    </section>
+  </div>
+
+  <div class="board-wrap">
+    <section class="card" id="boardCard" aria-label="项目进度看板">
+      <h2>项目进度看板</h2>
+      <p class="hint">每家客户处在哪个阶段一目了然，今天先忙哪家心里有数。点客户卡片进入，阶段在客户详情里改。</p>
+      <div id="boardBody"></div>
+    </section>
+  </div>
+
+  <div class="grid">
+    <!-- 记一笔 -->
+    <section class="card form-card" id="formCard" aria-label="记一笔">
+      <h2 id="formTitle">记一笔</h2>
+      <p class="hint">先选归属客户，再记他花的钱或你为他付出的成本；收入记得选是否已开发票——开了发票不等于收到钱，收到钱后要手动确认收款才算结清。<b>记错了不用删掉重记</b>：在「账目明细」里点那一笔右边的「修改」，金额、客户、日期、发票和收款状态都能改；记重复了就点「删除」。</p>
+      <div class="edit-banner" id="editBanner" hidden></div>
+      <form id="entryForm" novalidate>
+        <div class="seg" role="group" aria-label="收支类型">
+          <button type="button" class="seg-in" id="segIn" aria-pressed="true">＋ 收入</button>
+          <button type="button" class="seg-out" id="segOut" aria-pressed="false">－ 支出</button>
+        </div>
+
+        <div class="field">
+          <label for="amount">金额（元）</label>
+          <div class="amount-wrap"><span>¥</span>
+            <input id="amount" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" autocomplete="off">
+          </div>
+        </div>
+
+        <div class="field">
+          <label>分类</label>
+          <div class="chips" id="catChips"></div>
+        </div>
+        <div class="field" id="customCatField" hidden>
+          <label for="customCat">自定义分类</label>
+          <input id="customCat" type="text" placeholder="比如：展会赞助" maxlength="20">
+        </div>
+
+        <div class="field">
+          <label for="clientSelect">归属客户</label>
+          <select id="clientSelect"></select>
+        </div>
+
+        <div class="field">
+          <label for="party" id="partyLabel">项目 / 明细说明</label>
+          <input id="party" type="text" placeholder="比如：春季新品推广 · 首期款" maxlength="60">
+        </div>
+
+        <div class="field" id="invoiceField">
+          <label>是否已开发票</label>
+          <div class="chips" id="invoiceChips">
+            <button type="button" data-invoice="issued" aria-pressed="false">已开发票</button>
+            <button type="button" data-invoice="not" aria-pressed="true">未开发票</button>
+            <button type="button" data-invoice="na" aria-pressed="false">无需发票</button>
+          </div>
+        </div>
+
+        <div class="two">
+          <div class="field">
+            <label for="date">日期</label>
+            <input id="date" type="date">
+          </div>
+          <div class="field">
+            <label for="method">收付方式</label>
+            <select id="method">
+              <option>对公账户</option><option>银行转账</option><option>微信</option>
+              <option>支付宝</option><option>现金</option><option>信用卡</option><option>其他</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label id="statusLabel">收款状态</label>
+          <div class="chips" id="statusChips">
+            <button type="button" data-status="pending" aria-pressed="true" id="statusPending">待收款（未收款）</button>
+            <button type="button" data-status="settled" aria-pressed="false" id="statusSettled">已确认收款</button>
+          </div>
+          <p class="status-hint" id="statusHint">新记的收入默认是待收款。只选「已开发票」不会变成已结清；钱真的到账后，在账目明细里点「确认收款」，才会显示已结清。</p>
+        </div>
+
+        <div class="field">
+          <label for="note">备注（可选）</label>
+          <textarea id="note" placeholder="合同号、发票情况、付款节点……" maxlength="200"></textarea>
+        </div>
+
+        <div class="err" id="formErr" role="alert"></div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary" id="submitBtn">记上这一笔</button>
+          <button type="button" class="btn" id="cancelEdit" hidden>取消修改</button>
+        </div>
+      </form>
+      <p class="save-note">这个账本打开链接就能用，每个人记自己的账。账目只留在当前页面里，关掉页面前请点上方「备份账本」存一份文件，下次用「导入恢复」就能接着记；「导出 Excel」可以发给财务，金额都是数字、带合计。</p>
+    </section>
+
+
+    <!-- 明细 -->
+    <section class="card list-card" id="listCard" aria-label="账目明细">
+      <h2>账目明细</h2>
+      <p class="hint" id="listHint">全部客户的账目，按日期排列。点上方大客户模块，可以只看某一家客户每天的明细。</p>
+      <div class="toolbar">
+        <div class="search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
+          <input id="search" type="search" placeholder="搜客户、项目、分类、备注…" aria-label="搜索账目">
+        </div>
+        <select id="filterType" aria-label="按收支筛选">
+          <option value="all">全部收支</option><option value="in">只看收入</option><option value="out">只看支出</option>
+        </select>
+        <select id="filterStatus" aria-label="按状态筛选">
+          <option value="all">全部状态</option><option value="settled">已结清 / 已付款</option><option value="pending">待收款 / 待付款</option>
+        </select>
+        <select id="filterInvoice" aria-label="按发票状态筛选">
+          <option value="all">全部发票</option><option value="issued">已开发票</option>
+          <option value="not">未开发票</option><option value="na">无需发票</option>
+        </select>
+        <button type="button" class="btn" id="copySummary">复制本月小结</button>
+        <button type="button" class="btn" id="exportAllExcel">导出全部 Excel</button>
+      </div>
+      <div class="list-count" id="listCount"></div>
+      <div id="entryList"></div>
+    </section>
+  </div>
+
+  <!-- 分析 -->
+  <div class="insights">
+    <section class="card" aria-label="分类占比">
+      <h2>钱花在哪、从哪来</h2>
+      <p class="hint" id="catHint">本月各分类金额占比</p>
+      <div id="catBars"></div>
+    </section>
+  </div>
+
+  <!-- 主屏幕图标：如实说明限制 + 真正能显示“仟”字图标的办法 -->
+  <section class="card icon-note" aria-label="主屏幕图标说明">
+    <h2>主屏幕图标，先说实话</h2>
+    <div class="icon-note-body">
+      <img class="icon-note-img" src="assets/qian-icon-512-v20261212.png" alt="紫红色底白色“仟”字的记账本图标">
+      <div>
+        <p>记账本自己的图标就是左边这个紫红色底白色“仟”字，页面里已经写好了。但你现在用的公开链接，外层是 Muse 的分享页，记账本嵌在里面一层；华为浏览器「添加到主屏幕」时只读最外层分享页的图标，读不到里面记账本的“仟”字图标，所以主屏幕上显示的是 Muse 图标。<b>这不是缓存问题，删掉重加、清缓存都不会变</b>，之前说“重新添加就会变成仟字”是说错了，对不住。</p>
+        <p>真正能让主屏幕显示“仟”字的办法有两个：</p>
+        <ol>
+          <li><b>不换链接，自己做一个快捷方式：</b>先点下面按钮把“仟”字图标存到手机里（打开图片后长按也能保存），再用应用市场里的「快捷方式制作」类应用新建一个网址快捷方式，图标选这张“仟”字图，网址填记账本的公开链接，名称写“仟禧广告记账本”，添加到主屏幕。点开还是同一个记账本，数据不受影响。如果你的系统不让这类应用往桌面加快捷方式，就用下面第二种。</li>
+          <li><b>把记账本放到自己的网址下（最彻底）：</b>把这个页面放到你自己的服务器或 GitHub Pages 这类静态托管上，再从那个网址添加到主屏幕，浏览器读到的就是记账本自己的“仟”字图标。换网址之前先点页面顶部的「备份账本」，在新网址打开后点「导入恢复」，账目就能带过去。想走这条路，跟聪明蛋说一声，他来帮你部署。</li>
+        </ol>
+        <p>暂时先凑合的话，添加时把名称改成“仟禧广告记账本”，图标虽然还是 Muse 的，至少名字一眼能认出来。</p>
+        <a class="btn" href="assets/qian-icon-512-v20261212.png" download="仟禧广告-仟字图标.png">下载“仟”字图标</a>
+      </div>
+    </div>
+  </section>
+
+  <footer>仟禧广告 · 客户记账本 — 正式财务报表请以会计凭证为准</footer>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+  "use strict";
+  var CATS = {
+    "in": ["客户回款","项目预付款","尾款结算","设计服务费","媒介返点","其他收入"],
+    "out": ["广告投放","设计外包","印刷制作","拍摄制作","场地活动","工资社保","房租水电","软件订阅","差旅招待","税费","办公杂费","其他支出"]
+  };
+  var CAT_COLORS = ["#b0526b","#4f7a6e","#5b6b8a","#a07c4f","#7a5c7e","#c2185b","#5f7d8c","#6b7a5e","#9a6a52","#7c828e","#a34a42","#3f7d6b"];
+  var entries = [];
+  var clients = [];           // {id, name, created}
+  var selectedClientId = null; // null = 未选中某家客户
+  var formInvoice = "not";     // issued | not | na （仅收入）
+  var confirmDeleteClient = false, lastDetailId = "__none__", clientQuery = "";
+  var STAGES=["洽谈中","已签约","制作中","投放中","待回款","已完成"];
+  var todos=[]; // {id,title,date,clientId,done,created}
+  var viewYear, viewMonth, viewDay; // viewMonth 0-11
+  var viewMode = "month"; // "month" 每月 | "day" 每日
+  var formType = "in", formCat = CATS["in"][0], formStatus = "pending", editingId = null;
+  var statementClientId = null; // 正在看哪家客户的每月对账单（null = 没展开）
+  var confirmDeleteId = null, confirmTimer = null, toastTimer = null;
+
+  function $(id){ return document.getElementById(id); }
+  function pad(n){ return (n<10?"0":"")+n; }
+  function todayStr(){ var d=new Date(); return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()); }
+  function monthKey(y,m){ return y+"-"+pad(m+1); }
+  function dateStrOf(y,m,d){ return y+"-"+pad(m+1)+"-"+pad(d); }
+  function currentDateStr(){ return dateStrOf(viewYear,viewMonth,viewDay); }
+  function isViewToday(){ return currentDateStr()===todayStr(); }
+  function periodWord(){ return viewMode==="day" ? (isViewToday()?"今日":"当日") : "本月"; }
+  function periodDesc(){
+    return viewMode==="day"
+      ? viewYear+" 年 "+(viewMonth+1)+" 月 "+viewDay+" 日"
+      : viewYear+" 年 "+(viewMonth+1)+" 月";
+  }
+  function inPeriod(e){
+    return viewMode==="day" ? e.date===currentDateStr()
+      : e.date.slice(0,7)===monthKey(viewYear,viewMonth);
+  }
+  function weekdayOf(y,m,d){
+    return ["周日","周一","周二","周三","周四","周五","周六"][new Date(y,m,d).getDay()];
+  }
+  function fmt(n){
+    var neg = n<0; n = Math.abs(n);
+    var s = n.toLocaleString("zh-CN",{minimumFractionDigits:(n%1===0?0:2),maximumFractionDigits:2});
+    return (neg?"-¥":"¥")+s;
+  }
+  function fmtSigned(e){ return (e.type==="in"?"+":"-")+fmt(e.amount).replace("-",""); }
+  function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+  function toast(msg){
+    var t=$("toast"); t.textContent=msg; t.classList.add("show");
+    clearTimeout(toastTimer); toastTimer=setTimeout(function(){t.classList.remove("show");},2600);
+  }
+  function copyText(text,msg){
+    function done(){ toast(msg); }
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(done,function(){ fallbackCopy(text); done(); });
+    }else{ fallbackCopy(text); done(); }
+  }
+  function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
+  function clientById(id){
+    for(var i=0;i<clients.length;i++) if(clients[i].id===id) return clients[i];
+    return null;
+  }
+  function entryClientName(e){
+    var c=e.clientId?clientById(e.clientId):null;
+    return c?c.name:"公司日常";
+  }
+  function inScope(e){ return !selectedClientId || e.clientId===selectedClientId; }
+  function invoiceText(e){
+    return e.invoice==="issued"?"已开发票":(e.invoice==="na"?"无需发票":"未开发票");
+  }
+
+  /* ---------- form ---------- */
+  function renderCats(){
+    var box=$("catChips"); box.innerHTML="";
+    CATS[formType].forEach(function(c){
+      var b=document.createElement("button"); b.type="button"; b.textContent=c;
+      b.setAttribute("aria-pressed", c===formCat ? "true":"false");
+      b.addEventListener("click",function(){ formCat=c; renderCats(); toggleCustom(); });
+      box.appendChild(b);
+    });
+    var custom=document.createElement("button"); custom.type="button"; custom.textContent="自定义…";
+    custom.setAttribute("aria-pressed", formCat==="__custom" ? "true":"false");
+    custom.addEventListener("click",function(){ formCat="__custom"; renderCats(); toggleCustom(); $("customCat").focus(); });
+    box.appendChild(custom);
+  }
+  function toggleCustom(){ $("customCatField").hidden = formCat!=="__custom"; }
+  function setType(t){
+    formType=t;
+    if(CATS[t].indexOf(formCat)===-1 && formCat!=="__custom") formCat=CATS[t][0];
+    $("segIn").setAttribute("aria-pressed", t==="in"?"true":"false");
+    $("segOut").setAttribute("aria-pressed", t==="out"?"true":"false");
+    $("partyLabel").textContent = t==="in" ? "项目 / 明细说明" : "成本 / 花费说明";
+    $("party").placeholder = t==="in" ? "比如：春季新品推广 · 首期款" : "比如：抖音投放费 · 春季新品推广";
+    $("invoiceField").hidden = t!=="in";
+    $("statusLabel").textContent = t==="in" ? "收款状态" : "付款状态";
+    $("statusSettled").textContent = t==="in" ? "已确认收款" : "已付款";
+    $("statusPending").textContent = t==="in" ? "待收款（未收款）" : "待付款";
+    $("statusHint").textContent = t==="in"
+      ? "新记的收入默认是待收款。只选「已开发票」不会变成已结清；钱真的到账后，在账目明细里点「确认收款」，才会显示已结清。"
+      : "支出默认记为已付款；还没付出去的，选「待付款」，付完后在账目明细里点「确认付款」。";
+    // 收入默认待收款：结清必须由用户手动确认，不能因为开发票或新建就自动结清
+    if(!editingId) setStatus(t==="in" ? "pending" : "settled");
+    renderCats(); toggleCustom();
+  }
+  function setStatus(s){
+    formStatus=s;
+    $("statusSettled").setAttribute("aria-pressed", s==="settled"?"true":"false");
+    $("statusPending").setAttribute("aria-pressed", s==="pending"?"true":"false");
+  }
+  $("segIn").addEventListener("click",function(){setType("in");});
+  $("segOut").addEventListener("click",function(){setType("out");});
+  $("statusSettled").addEventListener("click",function(){setStatus("settled");});
+  $("statusPending").addEventListener("click",function(){setStatus("pending");});
+  function setInvoice(v){
+    formInvoice=v;
+    Array.prototype.forEach.call($("invoiceChips").querySelectorAll("button"),function(b){
+      b.setAttribute("aria-pressed", b.getAttribute("data-invoice")===v?"true":"false");
+    });
+  }
+  Array.prototype.forEach.call($("invoiceChips").querySelectorAll("button"),function(b){
+    b.addEventListener("click",function(){ setInvoice(b.getAttribute("data-invoice")); });
+  });
+
+  function resetForm(){
+    editingId=null;
+    $("amount").value=""; $("party").value=""; $("note").value=""; $("customCat").value="";
+    $("date").value=viewMode==="day"?currentDateStr():todayStr();
+    setStatus(formType==="in"?"pending":"settled"); setInvoice("not");
+    $("clientSelect").value = selectedClientId || "";
+    $("formTitle").textContent="记一笔"; $("submitBtn").textContent="记上这一笔";
+    $("cancelEdit").hidden=true; $("formErr").classList.remove("show");
+    $("editBanner").hidden=true; $("formCard").classList.remove("editing");
+  }
+  $("cancelEdit").addEventListener("click",function(){
+    resetForm(); renderList(); toast("已取消修改，原来的账没有变");
+  });
+
+  $("entryForm").addEventListener("submit",function(ev){
+    ev.preventDefault();
+    var amount=parseFloat($("amount").value);
+    var cat = formCat==="__custom" ? $("customCat").value.trim() : formCat;
+    var date=$("date").value || todayStr();
+    var err=$("formErr");
+    if(!amount || amount<=0){ err.textContent="金额要填一个大于 0 的数字。"; err.classList.add("show"); $("amount").focus(); return; }
+    if(!cat){ err.textContent="自定义分类还没填名字。"; err.classList.add("show"); $("customCat").focus(); return; }
+    err.classList.remove("show");
+    var data={
+      type:formType, amount:Math.round(amount*100)/100, category:cat,
+      party:$("party").value.trim(), date:date, method:$("method").value,
+      status:formStatus, note:$("note").value.trim(),
+      clientId:$("clientSelect").value || null,
+      invoice:formType==="in" ? formInvoice : "" 
+    };
+    var wasEditing=!!editingId;
+    if(editingId){
+      for(var i=0;i<entries.length;i++) if(entries[i].id===editingId){
+        data.id=editingId; data.created=entries[i].created; entries[i]=data; break;
+      }
+      toast("已保存修改，账目已更新");
+    }else{
+      data.id=uid(); data.created=Date.now(); entries.push(data);
+      toast(data.type==="in" ? "收入记好了" : "支出记好了");
+    }
+    // jump view to the entry's month so the user sees it land
+    var p=date.split("-"); viewYear=+p[0]; viewMonth=+p[1]-1; viewDay=+p[2];
+    if(selectedClientId && selectedClientId!==data.clientId) selectedClientId=data.clientId;
+    if(wasEditing){ // 清掉筛选，保证改完的那一笔在明细里看得见
+      $("search").value=""; $("filterType").value="all";
+      $("filterStatus").value="all"; $("filterInvoice").value="all";
+    }
+    resetForm(); render();
+    // 改完跳回账目明细，让用户亲眼确认改对了；新记一笔则留在表单方便连着记
+    if(wasEditing) $("listCard").scrollIntoView({behavior:"smooth",block:"start"});
+  });
+
+  /* ---------- month nav ---------- */
+  function shiftMonth(d){
+    viewMonth+=d;
+    if(viewMonth<0){viewMonth=11;viewYear--;}
+    if(viewMonth>11){viewMonth=0;viewYear++;}
+    render();
+  }
+  function shiftPeriod(d){
+    if(viewMode==="day"){
+      var dt=new Date(viewYear,viewMonth,viewDay+d);
+      viewYear=dt.getFullYear(); viewMonth=dt.getMonth(); viewDay=dt.getDate();
+      render(); return;
+    }
+    shiftMonth(d);
+  }
+  $("prevMonth").addEventListener("click",function(){shiftPeriod(-1);});
+  $("nextMonth").addEventListener("click",function(){shiftPeriod(1);});
+  function setViewMode(mode){
+    if(viewMode===mode) return;
+    viewMode=mode; render();
+    toast(mode==="day" ? "已切换到每日：现在看的是 "+periodDesc()+" 的账"
+                       : "已切换到每月：现在看的是 "+periodDesc()+" 的账");
+  }
+  $("modeDay").addEventListener("click",function(){ setViewMode("day"); });
+  $("modeMonth").addEventListener("click",function(){ setViewMode("month"); });
+  $("dayPicker").addEventListener("change",function(){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(this.value)) return;
+    var p=this.value.split("-");
+    viewYear=+p[0]; viewMonth=+p[1]-1; viewDay=+p[2];
+    viewMode="day"; render();
+  });
+  $("goToday").addEventListener("click",function(){
+    var n=new Date();
+    viewYear=n.getFullYear(); viewMonth=n.getMonth(); viewDay=n.getDate();
+    viewMode="day"; render();
+  });
+  $("dailyBackMonth").addEventListener("click",function(){ setViewMode("month"); });
+
+  /* ---------- filters ---------- */
+  ["search","filterType","filterStatus","filterInvoice"].forEach(function(id){
+    $(id).addEventListener("input",renderList);
+    $(id).addEventListener("change",renderList);
+  });
+
+  // 当前查看范围（每日=选中的那天，每月=选中的那个月）内的账目
+  function monthEntries(){
+    return entries.filter(function(e){ return inPeriod(e) && inScope(e); });
+  }
+  function clientMonthStats(clientId, scope){
+    var inc=0, cost=0, uninvoiced=0, n=0, pendingIn=0, settledIn=0;
+    var mk=monthKey(viewYear,viewMonth), td=todayStr();
+    entries.forEach(function(e){
+      if(scope==="month"){ if(e.date.slice(0,7)!==mk) return; }
+      else if(scope==="today"){ if(e.date!==td) return; }
+      else if(!inPeriod(e)) return;
+      if(clientId && e.clientId!==clientId) return;
+      n++;
+      if(e.type==="in"){
+        inc+=e.amount;
+        if((e.invoice||"not")==="not") uninvoiced+=e.amount;
+        if(e.status==="pending") pendingIn+=e.amount; else settledIn+=e.amount;
+      }
+      else cost+=e.amount;
+    });
+    return {inc:inc,cost:cost,bal:inc-cost,uninvoiced:uninvoiced,n:n,pendingIn:pendingIn,settledIn:settledIn};
+  }
+  // 某家客户全部未开发票的收入（不限月份，最早的排最前）——
+  // 未开票不再单独成块，卡片徽标和客户详情里的清单都从这里取。
+  function clientUninvoiced(clientId){
+    var list=entries.filter(function(e){
+      return e.type==="in"&&(e.invoice||"not")==="not"&&e.clientId===clientId;
+    }).sort(function(a,b){return a.date<b.date?-1:(a.date>b.date?1:a.created-b.created);});
+    var total=0; list.forEach(function(e){total+=e.amount;});
+    return {list:list,total:total};
+  }
+  /* ---------- 待收款账龄：记了收入还没确认收款，拖得越久越要催 ----------
+     3 天起变黄提醒，满 7 天标红。账龄按账目日期算到今天。 */
+  var PENDING_WARN_DAYS=3, PENDING_OVER_DAYS=7;
+  function pendingAgeDays(e){
+    var p=e.date.split("-");
+    var d=new Date(+p[0],+p[1]-1,+p[2]);
+    var n=new Date(), t=new Date(n.getFullYear(),n.getMonth(),n.getDate());
+    return Math.round((t-d)/86400000);
+  }
+  function pendingInList(){
+    return entries.filter(function(e){ return e.type==="in"&&e.status==="pending"; })
+      .sort(function(a,b){ return a.date<b.date?-1:(a.date>b.date?1:a.created-b.created); });
+  }
+  function clientPendingAging(clientId){
+    var list=pendingInList().filter(function(e){ return e.clientId===clientId; });
+    var total=0, overN=0, overTotal=0;
+    list.forEach(function(e){
+      total+=e.amount;
+      if(pendingAgeDays(e)>=PENDING_OVER_DAYS){ overN++; overTotal+=e.amount; }
+    });
+    return {list:list,total:total,overN:overN,overTotal:overTotal};
+  }
+  function ageBadgeHtml(e){
+    var age=pendingAgeDays(e);
+    if(age<0) return '<span class="age-badge">未到期</span>';
+    if(age===0) return '<span class="age-badge">今天记的</span>';
+    if(age>=PENDING_OVER_DAYS) return '<span class="age-badge over">已 '+age+' 天未到账</span>';
+    if(age>=PENDING_WARN_DAYS) return '<span class="age-badge warn">已 '+age+' 天</span>';
+    return '<span class="age-badge">已 '+age+' 天</span>';
+  }
+
+  /* ---------- 每月对账单：只列客户消费，不含成本和利润，可以直接发给客户 ---------- */
+  function statementData(c){
+    var mk=monthKey(viewYear,viewMonth);
+    var list=entries.filter(function(e){
+      return e.clientId===c.id&&e.type==="in"&&e.date.slice(0,7)===mk;
+    }).sort(function(a,b){ return a.date<b.date?-1:(a.date>b.date?1:a.created-b.created); });
+    var total=0, settled=0, pending=0, uninvoiced=0;
+    list.forEach(function(e){
+      total+=e.amount;
+      if(e.status==="pending") pending+=e.amount; else settled+=e.amount;
+      if((e.invoice||"not")==="not") uninvoiced+=e.amount;
+    });
+    var prior=entries.filter(function(e){
+      return e.clientId===c.id&&e.type==="in"&&e.status==="pending"&&e.date.slice(0,7)<mk;
+    });
+    var priorTotal=0; prior.forEach(function(e){ priorTotal+=e.amount; });
+    return {list:list,total:total,settled:settled,pending:pending,uninvoiced:uninvoiced,
+      priorN:prior.length,priorTotal:priorTotal};
+  }
+  function statementText(c,d){
+    var tp=todayStr().split("-");
+    var lines=["仟禧广告 · "+c.name+" · "+viewYear+"年"+(viewMonth+1)+"月对账单",
+      "生成日期："+(+tp[0])+"年"+(+tp[1])+"月"+(+tp[2])+"日",
+      "——————————"];
+    if(d.list.length===0){
+      lines.push("本月暂无消费记录。");
+    }else{
+      d.list.forEach(function(e){
+        var p=e.date.split("-");
+        lines.push((+p[1])+"月"+(+p[2])+"日　"+(e.party||e.category)+"　"+fmt(e.amount)+
+          "（"+invoiceText(e)+" · "+(e.status==="pending"?"待收款":"已收款")+"）");
+      });
+    }
+    lines.push("——————————");
+    lines.push("本月合计："+fmt(d.total)+"（"+d.list.length+" 笔）");
+    lines.push("已收款："+fmt(d.settled));
+    lines.push("待收款："+fmt(d.pending));
+    if(d.uninvoiced) lines.push("未开发票："+fmt(d.uninvoiced));
+    if(d.priorN){
+      lines.push("往月未结清："+fmt(d.priorTotal)+"（"+d.priorN+" 笔）");
+      lines.push("合计待收款："+fmt(d.pending+d.priorTotal));
+    }
+    lines.push("请核对以上明细，如有疑问随时联系。谢谢！");
+    return lines.join("\n");
+  }
+  function statementHtml(c){
+    var d=statementData(c);
+    return '<div class="statement-box" id="statementBox">'+
+      '<div class="statement-head"><h4>'+viewYear+' 年 '+(viewMonth+1)+' 月对账单</h4>'+
+      '<span class="sum">只列客户消费，不含你的成本和利润，可以直接发给客户</span></div>'+
+      '<pre class="statement-text">'+esc(statementText(c,d))+'</pre>'+
+      '<div class="statement-actions">'+
+      '<button type="button" class="btn btn-brand" id="statementCopy">复制对账单</button>'+
+      '<button type="button" class="btn" id="statementExcel">导出对账单 Excel</button>'+
+      '<button type="button" class="btn" id="statementClose">收起</button>'+
+      '</div>'+
+      '<p class="status-hint">想看其他月份的对账单，用详情右上角的 ‹ › 翻月，对账单会跟着变。往月还有没结清的，也会一并列在对账单里。</p>'+
+      '</div>';
+  }
+  function statusText(e){
+    // 收入只有 status=settled（用户手动确认收款）才算已结清；
+    // 是否已开发票与结清无关，未确认的一律是待收款。
+    if(e.status==="pending") return e.type==="in"?"待收款":"待付款";
+    return e.type==="in"?"已收款 · 已结清":"已付款";
+  }
+
+  function renderStats(){
+    var list=monthEntries(), inc=0, exp=0, incN=0, expN=0;
+    list.forEach(function(e){
+      if(e.type==="in"){inc+=e.amount;incN++;}else{exp+=e.amount;expN++;}
+    });
+    var bal=inc-exp;
+    var pw=periodWord(), dayMode=viewMode==="day";
+    $("modeDay").setAttribute("aria-pressed", dayMode?"true":"false");
+    $("modeMonth").setAttribute("aria-pressed", dayMode?"false":"true");
+    $("dayTools").hidden=!dayMode;
+    if(dayMode) $("dayPicker").value=currentDateStr();
+    $("prevMonth").setAttribute("aria-label", dayMode?"前一天":"上个月");
+    $("nextMonth").setAttribute("aria-label", dayMode?"后一天":"下个月");
+    $("monthLabel").textContent = dayMode
+      ? (viewMonth+1)+" 月 "+viewDay+" 日"
+      : viewYear+" 年 "+(viewMonth+1)+" 月";
+    $("bandSub").textContent = dayMode
+      ? viewYear+" 年 · "+weekdayOf(viewYear,viewMonth,viewDay)+" · 按日查看"+(isViewToday()?" · 今天":"")
+      : "按月查看 · 利润自动计算";
+    var sel=selectedClientId?clientById(selectedClientId):null;
+    $("statBalanceLabel").textContent = sel ? pw+"该客户利润" : pw+"总利润";
+    $("statIncomeLabel").textContent = sel ? pw+"客户消费" : pw+"收入";
+    $("exportExcelLabel").textContent = sel ? "导出该客户"+pw+" Excel" : "导出"+pw+" Excel";
+    $("statExpenseLabel").textContent = sel ? pw+"为其成本" : pw+"支出";
+    $("copySummary").textContent = "复制"+pw+"小结";
+    $("listHint").textContent = (sel
+      ? "正在看「"+sel.name+"」"+(dayMode?periodDesc()+"这一天":"每天")+"的明细：他花的钱和你为他付出的成本都在这里。"
+      : (dayMode
+        ? periodDesc()+"全部客户的账目。点上方大客户模块，可以只看某一家客户这一天的明细；想看整月，点上方「每月」。"
+        : "全部客户的账目，按日期排列。点上方大客户模块，可以只看某一家客户每天的明细；想只看某一天，点上方「每日」。"))
+      +"记错了就点那一笔右边的「修改」，记重复了点「删除」。";
+    var balEl=$("statBalance"); balEl.textContent=fmt(bal);
+    balEl.classList.toggle("neg",bal<0);
+    $("statMargin").textContent = inc>0
+      ? "利润率 "+Math.round(bal/inc*100)+"% · 共 "+list.length+" 笔账"
+      : (list.length? periodWord()+"还没有收入记录" : "记下第一笔后，这里会算出结余和利润率");
+    $("statIncome").textContent=fmt(inc);
+    $("statIncomeCount").textContent=incN+" 笔"+(sel?"客户消费":"收入");
+    $("statExpense").textContent=fmt(exp);
+    $("statExpenseCount").textContent=expN+" 笔"+(sel?"成本花费":"支出");
+    // pending across all months — money still out there
+    var pendIn=0,pendOut=0,pendN=0,pendOverN=0;
+    entries.forEach(function(e){
+      if(e.status!=="pending"||!inScope(e))return; pendN++;
+      if(e.type==="in"){
+        pendIn+=e.amount;
+        if(pendingAgeDays(e)>=PENDING_OVER_DAYS)pendOverN++;
+      }else pendOut+=e.amount;
+    });
+    $("statPending").textContent=fmt(pendIn+pendOut);
+    $("statPendingDetail").textContent = pendN
+      ? "待收款 "+fmt(pendIn)+" · 待付款 "+fmt(pendOut)+"（全部月份）"+
+        (pendOverN?" · "+pendOverN+" 笔满 "+PENDING_OVER_DAYS+" 天未到账，见下方待收款提醒":"")
+      : "暂无未结清的款项";
+  }
+
+  function renderList(){
+    var q=$("search").value.trim().toLowerCase();
+    var ft=$("filterType").value, fs=$("filterStatus").value, fi=$("filterInvoice").value;
+    var list=monthEntries().filter(function(e){
+      if(ft!=="all"&&e.type!==ft)return false;
+      if(fs!=="all"&&e.status!==fs)return false;
+      if(fi!=="all"&&(e.type!=="in"||(e.invoice||"not")!==fi))return false;
+      if(q){
+        var hay=(entryClientName(e)+" "+e.party+" "+e.category+" "+e.note+" "+e.method+" "+(e.type==="in"?invoiceText(e):"")).toLowerCase();
+        if(hay.indexOf(q)===-1)return false;
+      }
+      return true;
+    }).sort(function(a,b){
+      if(a.date!==b.date)return a.date<b.date?1:-1;
+      return b.created-a.created;
+    });
+
+    var box=$("entryList");
+    var total=monthEntries().length;
+    var selC=selectedClientId?clientById(selectedClientId):null;
+    $("listCount").textContent = total===0 ? "" :
+      (selC?"「"+selC.name+"」":"")+periodDesc()+"共 "+total+" 笔"+
+      (list.length!==total?"，当前筛选出 "+list.length+" 笔":"");
+
+    if(entries.length===0){
+      box.innerHTML =
+        '<div class="empty">'+
+        '<svg class="empty-art" viewBox="0 0 150 104" aria-hidden="true">'+
+        '<rect x="18" y="14" width="84" height="76" rx="10" fill="var(--surface2)" stroke="var(--line)"/>'+
+        '<rect x="32" y="30" width="42" height="8" rx="4" fill="var(--teal)" opacity=".75"/>'+
+        '<rect x="32" y="46" width="56" height="8" rx="4" fill="var(--line)"/>'+
+        '<rect x="32" y="62" width="34" height="8" rx="4" fill="var(--red)" opacity=".7"/>'+
+        '<circle cx="116" cy="72" r="24" fill="var(--brand)"/>'+
+        '<path d="M116 60v24M104 72h24" stroke="#fff" stroke-width="6" stroke-linecap="round"/>'+
+        '</svg>'+
+        '<h3>账本还是空的</h3>'+
+        '<p>把最近一笔客户回款或投放花费记下来，收入、支出、结余和待收款都会自动算好。月底导出 Excel，就能直接发给财务。</p>'+
+        '<button type="button" class="btn btn-primary" id="emptyAdd">记第一笔</button>'+
+        '</div>';
+      $("emptyAdd").addEventListener("click",goFormNew);
+      return;
+    }
+    if(list.length===0){
+      var sel2=selectedClientId?clientById(selectedClientId):null;
+      box.innerHTML='<div class="empty"><h3>'+(sel2?("「"+esc(sel2.name)+"」"+periodWord()+"还没有账"):periodWord()+"没有符合条件的账")+'</h3>'+
+        '<p>'+(sel2?("切换到其他"+(viewMode==="day"?"日期":"月份")+"看看，或者现在就为这家客户记一笔消费或成本。")
+                   :("换个关键词，或者用上方箭头翻到其他"+(viewMode==="day"?"日期":"月份")+"看看。"))+'</p>'+
+        (sel2?'<button type="button" class="btn btn-primary" id="emptyAddClient">为该客户记一笔</button>':'')+
+        '</div>';
+      var eb=$("emptyAddClient"); if(eb) eb.addEventListener("click",goFormNew);
+      return;
+    }
+
+    var html="", lastDay="";
+    list.forEach(function(e){
+      if(e.date!==lastDay){
+        lastDay=e.date;
+        var dayList=list.filter(function(x){return x.date===e.date;});
+        var dInc=0,dExp=0;
+        dayList.forEach(function(x){ if(x.type==="in")dInc+=x.amount;else dExp+=x.amount; });
+        var parts=e.date.split("-");
+        var wd=["周日","周一","周二","周三","周四","周五","周六"][new Date(+parts[0],+parts[1]-1,+parts[2]).getDay()];
+        html+='<div class="day-head"><b>'+(+parts[1])+' 月 '+(+parts[2])+' 日 · '+wd+'</b><span>'+
+          (dInc?'收 '+fmt(dInc):'')+(dInc&&dExp?'　':'')+(dExp?'支 '+fmt(dExp):'')+'</span></div>';
+      }
+      var title=e.party||e.category;
+      var meta=[entryClientName(e),e.category,e.method];
+      if(e.note)meta.push(e.note);
+      var pendAge=(e.type==="in"&&e.status==="pending")?pendingAgeDays(e):-1;
+      var pill='<span class="pill '+(e.status==="pending"
+        ? (pendAge>=PENDING_OVER_DAYS?"pend-over":"pend")
+        : (e.type==="in"?"settled-in":"done"))+'">'+statusText(e)+
+        (pendAge>=PENDING_WARN_DAYS?" · 已 "+pendAge+" 天":"")+'</span>';
+      if(e.type==="in"){
+        var inv=e.invoice||"not";
+        pill+='<span class="pill '+(inv==="issued"?"inv-ok":inv==="na"?"inv-na":"inv-no")+'">'+invoiceText(e)+'</span>';
+      }
+      var confirming=confirmDeleteId===e.id;
+      var confirmBtn = e.status==="pending"
+        ? '<button type="button" class="confirm-pay'+(e.type==="out"?" out-pay":"")+'" data-confirm-pay="'+esc(e.id)+'">'+
+          (e.type==="in"?"确认收款":"确认付款")+'</button>'
+        : "";
+      var isEditing=editingId===e.id;
+      html+='<div class="entry'+(isEditing?" editing":"")+'">'+
+        '<div class="badge '+e.type+'" aria-hidden="true">'+esc(e.category.slice(0,1))+'</div>'+
+        '<div class="entry-main"><div class="entry-title">'+esc(title)+pill+
+        (isEditing?'<span class="pill editing-pill">正在修改</span>':"")+'</div>'+
+        '<div class="entry-meta">'+esc(meta.join(" · "))+'</div>'+confirmBtn+'</div>'+
+        '<div class="entry-amt"><div class="amt '+e.type+'">'+fmtSigned(e)+'</div>'+
+        '<div class="entry-ops">'+
+          (e.status!=="pending"
+            ? '<button type="button" class="icon-btn" data-unconfirm-pay="'+esc(e.id)+'">'+
+              (e.type==="in"?"撤销收款":"撤销付款")+'</button>'
+            : "")+
+          '<button type="button" class="edit-btn" data-edit="'+esc(e.id)+'" aria-label="修改这笔账：'+esc(title)+'">'+
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3.5 20.5 7 9 18.5H5.5V15z"/></svg>修改</button>'+
+          (confirming
+            ? '<button type="button" class="del-btn danger-confirm" data-del="'+esc(e.id)+'">确认删除</button>'
+            : '<button type="button" class="del-btn" data-del="'+esc(e.id)+'" aria-label="删除这笔账：'+esc(title)+'">删除</button>')+
+        '</div></div></div>';
+    });
+    box.innerHTML=html;
+    Array.prototype.forEach.call(box.querySelectorAll("[data-edit]"),function(b){
+      b.addEventListener("click",function(){ startEdit(b.getAttribute("data-edit")); });
+    });
+    Array.prototype.forEach.call(box.querySelectorAll("[data-del]"),function(b){
+      b.addEventListener("click",function(){ deleteEntry(b.getAttribute("data-del")); });
+    });
+    Array.prototype.forEach.call(box.querySelectorAll("[data-confirm-pay]"),function(b){
+      b.addEventListener("click",function(){
+        var id=b.getAttribute("data-confirm-pay"), hit=null;
+        entries.forEach(function(e){ if(e.id===id){ e.status="settled"; hit=e; } });
+        render();
+        toast(hit&&hit.type==="in" ? "已确认收款，这笔已结清" : "已确认付款");
+      });
+    });
+    Array.prototype.forEach.call(box.querySelectorAll("[data-unconfirm-pay]"),function(b){
+      b.addEventListener("click",function(){
+        var id=b.getAttribute("data-unconfirm-pay"), hit=null;
+        entries.forEach(function(e){ if(e.id===id){ e.status="pending"; hit=e; } });
+        render();
+        toast(hit&&hit.type==="in" ? "已撤销确认，改回待收款" : "已撤销确认，改回待付款");
+      });
+    });
+  }
+
+  function startEdit(id){
+    var e=null;
+    entries.forEach(function(x){ if(x.id===id)e=x; });
+    if(!e)return;
+    editingId=id;
+    setType(e.type);
+    if(CATS[e.type].indexOf(e.category)>-1){ formCat=e.category; }
+    else{ formCat="__custom"; $("customCat").value=e.category; }
+    renderCats(); toggleCustom();
+    $("amount").value=e.amount; $("party").value=e.party; $("date").value=e.date;
+    $("method").value=e.method; $("note").value=e.note; setStatus(e.status);
+    $("clientSelect").value=e.clientId||""; setInvoice(e.invoice||"not");
+    $("formTitle").textContent="修改这一笔"; $("submitBtn").textContent="保存修改";
+    $("cancelEdit").hidden=false;
+    var parts=e.date.split("-");
+    $("editBanner").textContent="正在修改这一笔："+(+parts[1])+" 月 "+(+parts[2])+" 日 · "+
+      entryClientName(e)+" · "+(e.type==="in"?"收入":"支出")+" "+fmt(e.amount)+"（"+e.category+
+      (e.party?" · "+e.party:"")+"）。下面改好后点「保存修改」；不想改了点「取消修改」，原来的账不会变。";
+    $("editBanner").hidden=false;
+    $("formCard").classList.add("editing");
+    renderList(); // 明细里把正在改的那一笔标出来
+    goForm();
+  }
+  function deleteEntry(id){
+    if(confirmDeleteId!==id){
+      confirmDeleteId=id; renderList();
+      clearTimeout(confirmTimer);
+      confirmTimer=setTimeout(function(){ confirmDeleteId=null; renderList(); },3500);
+      return;
+    }
+    clearTimeout(confirmTimer); confirmDeleteId=null;
+    entries=entries.filter(function(e){return e.id!==id;});
+    if(editingId===id)resetForm();
+    toast("已删除这一笔"); render();
+  }
+
+  function renderCats2(){
+    $("catHint").textContent=periodDesc()+"各分类金额占比";
+    var list=monthEntries(), sums={}, order=[];
+    list.forEach(function(e){
+      var k=e.type+"|"+e.category;
+      if(!sums[k]){sums[k]={type:e.type,cat:e.category,total:0};order.push(k);}
+      sums[k].total+=e.amount;
+    });
+    var rows=order.map(function(k){return sums[k];}).sort(function(a,b){return b.total-a.total;});
+    var box=$("catBars");
+    if(rows.length===0){
+      box.innerHTML='<p class="insight-empty">'+periodWord()+'还没有账目。记几笔之后，这里会按分类排出金额大小，一眼看出投放、外包、回款各占多少。</p>';
+      return;
+    }
+    var max=rows[0].total;
+    box.innerHTML=rows.slice(0,8).map(function(r,i){
+      var color=r.type==="in"?"var(--teal)":CAT_COLORS[i%CAT_COLORS.length];
+      var pct=Math.max(4,Math.round(r.total/max*100));
+      return '<div class="bar-row"><span class="cat">'+esc(r.cat)+'</span>'+
+        '<span class="bar-track"><span class="bar-fill" style="display:block;width:'+pct+'%;background:'+color+'"></span></span>'+
+        '<span class="val">'+(r.type==="in"?"+":"-")+fmt(r.total).replace("-","")+'</span></div>';
+    }).join("");
+  }
+
+  function fmtCompact(n){
+    var neg=n<0, a=Math.abs(n), s;
+    if(a>=10000){ var w=a/10000; s=(w>=100?Math.round(w):Math.round(w*10)/10)+"万"; }
+    else s=a.toLocaleString("zh-CN",{maximumFractionDigits:0});
+    return (neg?"-¥":"¥")+s;
+  }
+  function renderTrend(){
+    var data, range;
+    if(viewMode==="day"){
+      // 每日模式：截至选中日期的近 14 天，一天一列
+      data=[];
+      for(var i=13;i>=0;i--){
+        var dt=new Date(viewYear,viewMonth,viewDay-i);
+        var ds=dateStrOf(dt.getFullYear(),dt.getMonth(),dt.getDate());
+        var dInc=0,dExp=0;
+        entries.forEach(function(e){
+          if(e.date!==ds||!inScope(e))return;
+          if(e.type==="in")dInc+=e.amount;else dExp+=e.amount;
+        });
+        data.push({label:(dt.getMonth()+1)+"/"+dt.getDate(),
+          title:dt.getFullYear()+"年"+(dt.getMonth()+1)+"月"+dt.getDate()+"日",
+          inc:dInc,exp:dExp,bal:dInc-dExp,current:i===0});
+      }
+      range="截至 "+periodDesc()+"的近 14 天";
+    }else{
+      var months=[],y=viewYear,m=viewMonth;
+      for(var j=0;j<6;j++){ months.unshift({y:y,m:m}); m--; if(m<0){m=11;y--;} }
+      data=months.map(function(mm){
+        var k=monthKey(mm.y,mm.m),inc=0,exp=0;
+        entries.forEach(function(e){
+          if(e.date.slice(0,7)!==k||!inScope(e))return;
+          if(e.type==="in")inc+=e.amount;else exp+=e.amount;
+        });
+        return {label:(mm.m+1)+"月",title:mm.y+"年"+(mm.m+1)+"月",
+          inc:inc,exp:exp,bal:inc-exp,
+          current:mm.y===viewYear&&mm.m===viewMonth};
+      });
+      var first=data[0],last=data[data.length-1];
+      var fm=months[0],lm=months[months.length-1];
+      range=fm.y===lm.y
+        ? fm.y+" 年 "+(fm.m+1)+" 月 – "+(lm.m+1)+" 月"
+        : fm.y+" 年 "+(fm.m+1)+" 月 – "+lm.y+" 年 "+(lm.m+1)+" 月";
+    }
+    $("trendTitle").textContent = viewMode==="day" ? "近14天每日走势" : "近六个月走势";
+    $("trend").className = "trend"+(viewMode==="day"?" daily":"");
+    var tInc=0,tExp=0,maxPos=0,maxNeg=0;
+    data.forEach(function(d){
+      tInc+=d.inc; tExp+=d.exp;
+      maxPos=Math.max(maxPos,d.inc,d.exp,d.bal);
+      maxNeg=Math.max(maxNeg,-d.bal);
+    });
+    var tBal=tInc-tExp;
+    var sel=selectedClientId?clientById(selectedClientId):null;
+    $("trendHint").textContent=range+" · "+(sel?"「"+sel.name+"」":"全部客户")+
+      " · 利润 = 收入 − 成本"+(viewMode==="day"?"，每一列是一天":"，月份下方是当月利润")+
+      ((tInc+tExp)===0?"。还没有账目，记几笔后这里会自动画出走势。"
+                      :(viewMode==="day"?"，跟随上方日期切换。":"，跟随上方月份切换。"));
+    $("trendSummary").innerHTML=
+      '<div class="trend-sum"><div class="k"><span class="dot" style="background:var(--teal)"></span>收入合计</div>'+
+      '<div class="v" style="color:var(--teal)">'+fmt(tInc)+'</div></div>'+
+      '<div class="trend-sum"><div class="k"><span class="dot" style="background:var(--red)"></span>成本合计</div>'+
+      '<div class="v" style="color:var(--red)">'+fmt(tExp)+'</div></div>'+
+      '<div class="trend-sum"><div class="k"><span class="dot" style="background:var(--amber)"></span>利润合计</div>'+
+      '<div class="v"'+(tBal<0?' style="color:var(--red)"':'')+'>'+fmt(tBal)+'</div></div>';
+    // chart geometry in a 150-unit-tall plot; zero line rises when a month lost money
+    var rangeV=maxPos+maxNeg, scale=rangeV?142/rangeV:0, base=maxNeg*scale+4;
+    function pct(u){ return (u/150*100).toFixed(2)+"%"; }
+    function barHtml(val,color){
+      if(val<0){
+        var h=Math.max(3,Math.abs(val)*scale);
+        return '<div class="trend-slot"><div class="trend-bar neg-bar" style="top:'+pct(150-base)+';height:'+pct(h)+'"></div></div>';
+      }
+      var h2=val?Math.max(3,val*scale):3;
+      return '<div class="trend-slot"><div class="trend-bar" style="bottom:'+pct(base)+';height:'+pct(h2)+
+        ';background:'+color+';opacity:'+(val?1:.25)+'"></div></div>';
+    }
+    $("trend").innerHTML=data.map(function(d){
+      return '<div class="trend-col" title="'+d.title+' 收入 '+fmt(d.inc)+'，成本 '+fmt(d.exp)+'，利润 '+fmt(d.bal)+'">'+
+        '<div class="trend-plot"><div class="trend-zero" style="bottom:'+pct(base)+'"></div>'+
+        '<div class="trend-bars">'+
+        barHtml(d.inc,"var(--teal)")+barHtml(d.exp,"var(--red)")+barHtml(d.bal,"var(--amber)")+
+        '</div></div>'+
+        '<div class="trend-lab'+(d.current?" current":"")+'">'+d.label+'</div>'+
+        '<div class="trend-profit'+(d.bal<0?" neg-p":"")+'">'+fmtCompact(d.bal)+'</div></div>';
+    }).join("");
+  }
+
+
+  /* ---------- clients ---------- */
+  var AVATAR_COLORS=["#8a4b6b","#4f7a6e","#5b6b8a","#a07c4f","#7a5c7e","#b0526b","#5f7d8c","#6b7a5e"];
+  function renderClientOptions(){
+    var sel=$("clientSelect"), cur=sel.value;
+    var html='<option value="">不归属某客户（公司日常）</option>';
+    clients.forEach(function(c){
+      html+='<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>';
+    });
+    sel.innerHTML=html;
+    sel.value = clientById(cur) ? cur : (selectedClientId||"");
+    var tsel=$("todoClient");
+    if(tsel){
+      var tcur=tsel.value;
+      tsel.innerHTML='<option value="">不关联客户</option>'+clients.map(function(c){
+        return '<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>';}).join("");
+      tsel.value=clientById(tcur)?tcur:"";
+    }
+  }
+  function clientCardHtml(id,name,sub,color,initial,st,selected,altSt,altLabel){
+    var pw=periodWord();
+    var un=clientUninvoiced(id);
+    var aging=clientPendingAging(id); // 待收款不限月份，老账没到账也要提醒
+    return '<div class="client-card'+(selected?" selected":"")+'">'+
+      '<button type="button" class="client-main" data-client="'+esc(id)+'" aria-pressed="'+(selected?"true":"false")+'">'+
+      '<span class="client-top"><span class="avatar" style="background:'+color+'">'+esc(initial)+'</span>'+
+      '<span style="min-width:0"><span class="client-name">'+esc(name)+'</span>'+
+      '<span class="client-sub" style="display:block">'+esc(sub)+'</span></span></span>'+
+      '<span class="client-nums">'+
+      '<span>'+pw+'消费<b class="pos">'+fmt(st.inc)+'</b></span>'+
+      '<span>'+pw+'成本<b class="negc">'+fmt(st.cost)+'</b></span>'+
+      '<span>利润<b>'+fmt(st.bal)+'</b></span>'+
+      '<span>'+pw+'笔数<b>'+st.n+' 笔</b></span></span>'+
+      '<span class="client-alt">'+
+      '<span>'+altLabel+'消费 <b class="pos">'+fmt(altSt.inc)+'</b></span>'+
+      '<span>'+altLabel+'成本 <b class="negc">'+fmt(altSt.cost)+'</b></span>'+
+      '<span>'+altLabel+'利润 <b'+(altSt.bal<0?' class="negc"':"")+'>'+fmt(altSt.bal)+'</b></span>'+
+      '</span>'+
+      '<span class="badge-row">'+
+      (un.list.length
+        ? '<span class="invoice-badge">未开票 '+un.list.length+' 笔 · '+fmt(un.total)+'</span>'
+        : (st.inc>0
+            ? '<span class="invoice-badge ok">发票已开 / 无需发票</span>'
+            : '<span class="invoice-badge neutral">暂无未开票</span>'))+
+      (aging.total>0
+        ? '<span class="invoice-badge '+(aging.overN?"over":"wait")+'">待收款 '+fmt(aging.total)+
+          (aging.overN?" · "+aging.overN+" 笔满 "+PENDING_OVER_DAYS+" 天":"")+'</span>'
+        : (st.inc>0 ? '<span class="invoice-badge ok">已结清</span>' : ''))+
+      '</span>'+
+      '</button>'+
+      (id?'<button type="button" class="icon-btn client-edit" data-client-edit="'+esc(id)+'" aria-label="编辑客户名称">'+
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3.5 20.5 7 9 18.5H5.5V15z"/></svg></button>':"")+
+      '</div>';
+  }
+  function renderClients(){
+    renderClientOptions();
+    var grid=$("clientGrid");
+    var q=clientQuery.trim().toLowerCase();
+    var shown=clients.filter(function(c){return !q||(c.name+" "+(c.contact||"")+" "+(c.note||"")+" "+(c.stage||"")).toLowerCase().indexOf(q)>-1;});
+    var altScope = viewMode==="day" ? "month" : "today";
+    var altLabel = viewMode==="day" ? "本月" : "今日";
+    var html=shown.length?'<div class="client-grid">':"";
+    shown.forEach(function(c){
+      var i=clients.indexOf(c);
+      html+=clientCardHtml(c.id,c.name,(c.stage||"洽谈中")+(c.contact?" · "+c.contact:""),AVATAR_COLORS[i%AVATAR_COLORS.length],
+        c.name.slice(0,1),clientMonthStats(c.id),selectedClientId===c.id,
+        clientMonthStats(c.id,altScope),altLabel);
+    });
+    if(shown.length) html+='</div>';
+    if(q&&shown.length===0){
+      html+='<div class="no-clients">没有找到名字里带「'+esc(clientQuery.trim())+'」的客户，换个关键词试试。</div>';
+    }
+    if(clients.length===0){
+      html+='<div class="no-clients">还没有大客户模块。在上方输入客户名称（比如客户A、客户B），点「新建客户」，<br>之后每家客户的消费、成本和发票情况都会单独汇总。</div>';
+    }
+    grid.innerHTML=html;
+    Array.prototype.forEach.call(grid.querySelectorAll("[data-client]"),function(b){
+      b.addEventListener("click",function(){
+        var id=b.getAttribute("data-client");
+        selectClient(id||null,true);
+      });
+    });
+    Array.prototype.forEach.call(grid.querySelectorAll("[data-client-edit]"),function(b){
+      b.addEventListener("click",function(){
+        selectClient(b.getAttribute("data-client-edit"),false);
+        var inp=$("renameClient"); if(inp){inp.focus();inp.select();}
+      });
+    });
+    renderClientDetail();
+  }
+  function selectClient(id,scroll){
+    selectedClientId=id; confirmDeleteClient=false;
+    if(statementClientId!==id) statementClientId=null;
+    $("clientSelect").value=id||"";
+    render();
+    if(scroll&&id){
+      var d=$("clientDetail");
+      if(d) d.scrollIntoView({behavior:"smooth",block:"start"});
+    }
+  }
+  function renderClientDetail(){
+    var box=$("clientDetail");
+    var c=selectedClientId?clientById(selectedClientId):null;
+    if(!c){ box.innerHTML=""; lastDetailId="__none__"; return; }
+    var st=clientMonthStats(c.id);
+    var pw=periodWord(), dayMode=viewMode==="day";
+    var keepName = lastDetailId===c.id && $("renameClient") ? $("renameClient").value : c.name;
+    lastDetailId=c.id;
+    var un=clientUninvoiced(c.id);
+    var unHtml='<div class="client-uninv">'+
+      '<div class="client-uninv-head"><h4>未开发票</h4>'+
+      (un.list.length
+        ? '<span class="sum">共 '+un.list.length+' 笔 · 合计 <b>'+fmt(un.total)+'</b>（不限月份，最早的排最前）</span>'
+        : '<span class="sum">没有待开的发票</span>')+
+      '</div>'+
+      (un.list.length
+        ? '<div class="uninv-list">'+un.list.map(function(e){
+            var parts=e.date.split("-");
+            return '<div class="uninv-item"><div class="uninv-main">'+
+              '<div class="uninv-title">'+esc(e.party||e.category)+'</div>'+
+              '<div class="uninv-meta">'+(+parts[0])+' 年 '+(+parts[1])+' 月 '+(+parts[2])+' 日 · '+esc(e.category)+' · '+statusText(e)+'</div></div>'+
+              '<b style="font-family:\'Songti SC\',\'STSong\',\'Noto Serif CJK SC\',\'SimSun\',serif;white-space:nowrap">'+fmt(e.amount)+'</b>'+
+              '<span class="uninv-actions">'+
+              '<button type="button" class="edit-btn" data-edit-uninv="'+esc(e.id)+'">修改</button>'+
+              '<button type="button" class="mark-btn" data-mark-invoice="'+esc(e.id)+'">标记已开票</button></span></div>';
+          }).join("")+'</div>'
+        : '<p class="client-uninv-empty">这家客户没有未开发票的收入。以后给他记收入时选了「未开发票」，就会出现在这里，开完票点「标记已开票」就能划掉。</p>')+
+      '</div>';
+    box.innerHTML='<div class="client-detail">'+
+      '<div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center">'+
+      '<div><h3>'+esc(c.name)+'<span class="stage-pill">'+esc(c.stage||"洽谈中")+'</span></h3>'+
+      '<div class="detail-sub">'+(c.contact?("联系方式："+esc(c.contact)+"　"):"")+(c.note?("备注："+esc(c.note)+"<br>"):"")+
+      '下面是这家客户 '+periodDesc()+'的消费、成本和'+(dayMode?"当天":"每日")+'明细（在下方「账目明细」里）。</div></div>'+
+      '<div class="month-nav" style="color:var(--ink)">'+
+      '<button type="button" data-shift="-1" aria-label="查看上'+(dayMode?"一天":"个月")+'" style="background:var(--surface);color:var(--ink);border-color:var(--line)">‹</button>'+
+      '<b style="font-family:\'Songti SC\',\'STSong\',\'Noto Serif CJK SC\',\'SimSun\',serif">'+(dayMode?(viewMonth+1)+' 月 '+viewDay+' 日':viewYear+' 年 '+(viewMonth+1)+' 月')+'</b>'+
+      '<button type="button" data-shift="1" aria-label="查看下'+(dayMode?"一天":"个月")+'" style="background:var(--surface);color:var(--ink);border-color:var(--line)">›</button>'+
+      '</div></div>'+
+      '<div class="detail-stats">'+
+      '<div class="detail-stat"><div class="k">'+pw+'客户消费</div><div class="v" style="color:var(--teal)">'+fmt(st.inc)+'</div></div>'+
+      '<div class="detail-stat"><div class="k">为其付出的成本</div><div class="v" style="color:var(--red)">'+fmt(st.cost)+'</div></div>'+
+      '<div class="detail-stat"><div class="k">'+pw+'利润（收入−成本）</div><div class="v">'+fmt(st.bal)+'</div></div>'+
+      '<div class="detail-stat"><div class="k">'+pw+'待收款（未确认）</div><div class="v" style="color:var(--blue)">'+fmt(st.pendingIn)+'</div></div>'+
+      '<div class="detail-stat"><div class="k">'+pw+'已确认收款（已结清）</div><div class="v" style="color:var(--teal)">'+fmt(st.settledIn)+'</div></div>'+
+      '<div class="detail-stat"><div class="k">未开发票（全部）</div><div class="v" style="color:var(--amber)">'+fmt(un.total)+'</div></div>'+
+      '</div>'+
+      unHtml+
+      '<div class="detail-actions">'+
+      '<button type="button" class="btn btn-primary" id="detailAddIn">＋ 记一笔消费</button>'+
+      '<button type="button" class="btn" id="detailAddOut">－ 记一笔成本</button>'+
+      '<button type="button" class="btn btn-brand" id="detailStatement">'+
+        (statementClientId===c.id?"收起对账单":viewYear+" 年 "+(viewMonth+1)+" 月对账单")+'</button>'+
+      '<button type="button" class="btn" id="detailExportMonth">导出该客户'+pw+' Excel</button>'+
+      '<button type="button" class="btn" id="detailExportAll">导出该客户全部 Excel</button>'+
+      '<button type="button" class="btn" id="detailBack">收起详情</button>'+
+      '</div>'+
+      (statementClientId===c.id ? statementHtml(c) : "")+
+      '<div class="client-info-form">'+
+      '<div><label for="renameClient">客户名称</label><input id="renameClient" type="text" maxlength="30" value="'+esc(keepName)+'"></div>'+
+      '<div><label for="clientStage">项目阶段</label><select id="clientStage">'+
+        STAGES.map(function(st){return '<option'+(st===(c.stage||"洽谈中")?" selected":"")+'>'+st+'</option>';}).join("")+
+      '</select></div>'+
+      '<div><label for="clientContact">联系方式（电话 / 微信）</label><input id="clientContact" type="text" maxlength="60" placeholder="比如：138xxxx / 微信同号" value="'+esc(c.contact||"")+'"></div>'+
+      '<div><label for="clientNote">客户备注</label><input id="clientNote" type="text" maxlength="120" placeholder="比如：偏好周五对账，发票要专票" value="'+esc(c.note||"")+'"></div>'+
+      '</div>'+
+      '<div class="detail-actions">'+
+      '<button type="button" class="btn btn-primary" id="renameSave">保存客户信息</button>'+
+      '<button type="button" class="btn" id="deleteClient"'+(confirmDeleteClient?' style="background:var(--red);border-color:var(--red);color:#fff"':'')+'>'+
+      (confirmDeleteClient?"确认删除该客户":"删除客户")+'</button>'+
+      '</div></div>';
+    Array.prototype.forEach.call(box.querySelectorAll("[data-shift]"),function(b){
+      b.addEventListener("click",function(){ shiftPeriod(+b.getAttribute("data-shift")); });
+    });
+    Array.prototype.forEach.call(box.querySelectorAll("[data-edit-uninv]"),function(b){
+      b.addEventListener("click",function(){ startEdit(b.getAttribute("data-edit-uninv")); });
+    });
+    Array.prototype.forEach.call(box.querySelectorAll("[data-mark-invoice]"),function(b){
+      b.addEventListener("click",function(){
+        var id=b.getAttribute("data-mark-invoice"), hit=null;
+        entries.forEach(function(e){ if(e.id===id){ e.invoice="issued"; hit=e; } });
+        render();
+        toast(hit&&hit.status==="pending"
+          ? "已标记为已开发票，仍是待收款；收到钱后点「确认收款」才结清"
+          : "已标记为已开发票");
+      });
+    });
+    $("detailAddIn").addEventListener("click",function(){ if(editingId){resetForm();renderList();} setType("in"); $("clientSelect").value=c.id; goForm(); });
+    $("detailAddOut").addEventListener("click",function(){ if(editingId){resetForm();renderList();} setType("out"); $("clientSelect").value=c.id; goForm(); });
+    $("detailExportMonth").addEventListener("click",function(){
+      exportExcelList(monthEntries(), safeFileName(c.name)+"-"+(viewMode==="day"?currentDateStr():viewYear+"年"+(viewMonth+1)+"月")+"账目",{});
+    });
+    $("detailExportAll").addEventListener("click",function(){
+      exportExcelList(entries.filter(function(e){return e.clientId===c.id;}), safeFileName(c.name)+"-全部记录",{});
+    });
+    $("detailStatement").addEventListener("click",function(){
+      var opening=statementClientId!==c.id;
+      statementClientId=opening?c.id:null;
+      renderClientDetail();
+      if(opening){
+        var sb=$("statementBox");
+        if(sb) sb.scrollIntoView({behavior:"smooth",block:"start"});
+      }
+    });
+    if(statementClientId===c.id){
+      $("statementCopy").addEventListener("click",function(){
+        copyText(statementText(c,statementData(c)),"对账单已复制，可以粘贴发给客户核对");
+      });
+      $("statementExcel").addEventListener("click",function(){ exportStatementExcel(c); });
+      $("statementClose").addEventListener("click",function(){
+        statementClientId=null; renderClientDetail();
+      });
+    }
+    $("detailBack").addEventListener("click",function(){ selectClient(null,false); });
+    $("renameSave").addEventListener("click",function(){
+      var name=$("renameClient").value.trim();
+      if(!name){ toast("客户名称不能为空"); return; }
+      var dup=clients.some(function(x){return x.id!==c.id&&x.name.toLowerCase()===name.toLowerCase();});
+      if(dup){ toast("已经有叫这个名字的客户了"); return; }
+      c.name=name;
+      c.stage=$("clientStage").value;
+      c.contact=$("clientContact").value.trim();
+      c.note=$("clientNote").value.trim();
+      lastDetailId="__none__"; render(); toast("客户信息已保存");
+    });
+    $("deleteClient").addEventListener("click",function(){
+      if(!confirmDeleteClient){ confirmDeleteClient=true; renderClientDetail(); return; }
+      entries.forEach(function(e){ if(e.clientId===c.id) e.clientId=null; });
+      todos.forEach(function(t){ if(t.clientId===c.id) t.clientId=null; });
+      clients=clients.filter(function(x){return x.id!==c.id;});
+      selectedClientId=null; confirmDeleteClient=false;
+      render(); toast("已删除客户，其账目保留在账目明细里");
+    });
+  }
+  $("createClientForm").addEventListener("submit",function(ev){
+    ev.preventDefault();
+    var name=$("newClientName").value.trim();
+    if(!name){ toast("先输入客户名称，比如客户A"); $("newClientName").focus(); return; }
+    var dup=clients.some(function(x){return x.name.toLowerCase()===name.toLowerCase();});
+    if(dup){ toast("已经有叫这个名字的客户了"); return; }
+    var c={id:uid(),name:name,contact:"",note:"",stage:"洽谈中",created:Date.now()};
+    clients.push(c); $("newClientName").value="";
+    selectClient(c.id,true);
+    toast("已新建客户「"+name+"」");
+  });
+
+
+  function renderOverview(){
+    var box=$("overviewBody");
+    $("overviewHint").textContent="各客户 "+periodDesc()+"收入、成本与利润（利润 = 收入 − 成本），点一行进入该客户。";
+    if(clients.length===0){
+      box.innerHTML='<p class="insight-empty">新建客户并记账后，这里会汇总每家客户当月的收入、成本和利润，客户再多也一目了然。</p>';
+      return;
+    }
+    var q=clientQuery.trim().toLowerCase();
+    var rows=clients.filter(function(c){return !q||(c.name+" "+(c.contact||"")+" "+(c.note||"")+" "+(c.stage||"")).toLowerCase().indexOf(q)>-1;})
+      .map(function(c){return {c:c,st:clientMonthStats(c.id)};})
+      .sort(function(a,b){return b.st.bal-a.st.bal;});
+    var head='<div class="ov-row ov-head"><span>客户</span><span>收入</span><span>成本</span><span>利润</span><span class="hide-m">未开票</span></div>';
+    if(rows.length===0){
+      box.innerHTML=head+'<p class="insight-empty">没有符合搜索的客户。</p>'; return;
+    }
+    var tInc=0,tCost=0,tUn=0;
+    var html=head+rows.map(function(r){
+      tInc+=r.st.inc;tCost+=r.st.cost;tUn+=r.st.uninvoiced;
+      return '<button type="button" class="ov-row" data-ov-client="'+esc(r.c.id)+'">'+
+        '<span class="nm">'+esc(r.c.name)+'</span>'+
+        '<span class="num" style="color:var(--teal)">'+fmt(r.st.inc)+'</span>'+
+        '<span class="num" style="color:var(--red)">'+fmt(r.st.cost)+'</span>'+
+        '<span class="num profit" style="color:'+(r.st.bal<0?"var(--red)":"var(--ink)")+'">'+fmt(r.st.bal)+'</span>'+
+        '<span class="num hide-m" style="color:var(--amber)">'+(r.st.uninvoiced?fmt(r.st.uninvoiced):"—")+'</span>'+
+        '</button>';
+    }).join("");
+    // unassigned （公司日常） row, only when not searching
+    if(!q){
+      var k=monthKey(viewYear,viewMonth),uInc=0,uCost=0,uUn=0,uN=0;
+      entries.forEach(function(e){
+        if(e.date.slice(0,7)!==k||e.clientId)return; uN++;
+        if(e.type==="in"){uInc+=e.amount;if((e.invoice||"not")==="not")uUn+=e.amount;}
+        else uCost+=e.amount;
+      });
+      if(uN){
+        tInc+=uInc;tCost+=uCost;tUn+=uUn;
+        html+='<div class="ov-row"><span class="nm" style="color:var(--muted)">公司日常</span>'+
+          '<span class="num" style="color:var(--teal)">'+fmt(uInc)+'</span>'+
+          '<span class="num" style="color:var(--red)">'+fmt(uCost)+'</span>'+
+          '<span class="num profit">'+fmt(uInc-uCost)+'</span>'+
+          '<span class="num hide-m" style="color:var(--amber)">'+(uUn?fmt(uUn):"—")+'</span></div>';
+      }
+    }
+    html+='<div class="ov-row ov-total"><span class="nm">合计</span>'+
+      '<span class="num" style="color:var(--teal)">'+fmt(tInc)+'</span>'+
+      '<span class="num" style="color:var(--red)">'+fmt(tCost)+'</span>'+
+      '<span class="num profit">'+fmt(tInc-tCost)+'</span>'+
+      '<span class="num hide-m" style="color:var(--amber)">'+(tUn?fmt(tUn):"—")+'</span></div>';
+    box.innerHTML=html;
+    Array.prototype.forEach.call(box.querySelectorAll("[data-ov-client]"),function(b){
+      b.addEventListener("click",function(){ selectClient(b.getAttribute("data-ov-client"),true); });
+    });
+  }
+  $("clientSearch").addEventListener("input",function(){
+    clientQuery=this.value; renderClients(); renderOverview();
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-goto]"),function(b){
+    b.addEventListener("click",function(){
+      var t=$(b.getAttribute("data-goto"));
+      if(t) t.scrollIntoView({behavior:"smooth",block:"start"});
+    });
+  });
+
+
+  /* ---------- todos & board ---------- */
+  function renderTodos(){
+    var box=$("todoList"), today=todayStr();
+    var open=todos.filter(function(t){return !t.done;});
+    var overdue=open.filter(function(t){return t.date<today;}).length;
+    var dueToday=open.filter(function(t){return t.date===today;}).length;
+    $("todoHint").textContent = todos.length===0
+      ? "跟进客户、开发票截止、催尾款……记下来，逾期会标红。"
+      : "未完成 "+open.length+" 件"+(dueToday?" · 今天到期 "+dueToday+" 件":"")+(overdue?" · 已逾期 "+overdue+" 件，先处理这些":"");
+    if(todos.length===0){
+      box.innerHTML='<p class="insight-empty">还没有待办。把「给某客户开发票」「跟进报价」这类事记在这里，到了日子一眼就能看到。</p>';
+      return;
+    }
+    var list=todos.slice().sort(function(a,b){
+      if(a.done!==b.done) return a.done?1:-1;
+      if(a.date!==b.date) return a.date<b.date?-1:1;
+      return a.created-b.created;
+    });
+    box.innerHTML=list.map(function(t){
+      var c=t.clientId?clientById(t.clientId):null;
+      var parts=t.date.split("-");
+      var badge, cls="";
+      if(t.done){badge="已完成";}
+      else if(t.date<today){badge="已逾期";cls=" overdue";}
+      else if(t.date===today){badge="今天";cls=" today";}
+      else badge=(+parts[1])+"月"+(+parts[2])+"日";
+      return '<div class="todo-item'+(t.done?" done":"")+'">'+
+        '<label><input type="checkbox" data-todo-toggle="'+esc(t.id)+'"'+(t.done?" checked":"")+'>'+
+        '<span><span class="todo-text">'+esc(t.title)+'</span>'+
+        '<span class="todo-meta" style="display:block">'+(+parts[0])+' 年 '+(+parts[1])+' 月 '+(+parts[2])+' 日'+(c?" · "+esc(c.name):"")+'</span></span></label>'+
+        '<span class="due-badge'+cls+'">'+badge+'</span>'+
+        '<button type="button" class="icon-btn" data-todo-del="'+esc(t.id)+'" aria-label="删除待办">'+
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13"/></svg></button>'+
+        '</div>';
+    }).join("");
+    Array.prototype.forEach.call(box.querySelectorAll("[data-todo-toggle]"),function(cb){
+      cb.addEventListener("change",function(){
+        var id=cb.getAttribute("data-todo-toggle");
+        todos.forEach(function(t){ if(t.id===id) t.done=cb.checked; });
+        renderTodos(); toast(cb.checked?"这件待办完成了":"已恢复为未完成");
+      });
+    });
+    Array.prototype.forEach.call(box.querySelectorAll("[data-todo-del]"),function(b){
+      b.addEventListener("click",function(){
+        var id=b.getAttribute("data-todo-del");
+        todos=todos.filter(function(t){return t.id!==id;});
+        renderTodos(); toast("待办已删除");
+      });
+    });
+  }
+  /* ---------- 待收款提醒：全部未确认收款的收入，最久的排最前 ---------- */
+  function renderPending(){
+    var list=pendingInList();
+    var total=0, overN=0, overTotal=0;
+    list.forEach(function(e){
+      total+=e.amount;
+      if(pendingAgeDays(e)>=PENDING_OVER_DAYS){ overN++; overTotal+=e.amount; }
+    });
+    $("pendingSum").innerHTML = list.length
+      ? "共 "+list.length+" 笔 · 合计 <b>"+fmt(total)+"</b>"+
+        (overN?' · <span class="over">'+overN+" 笔满 "+PENDING_OVER_DAYS+" 天 · "+fmt(overTotal)+"</span>":"")
+      : "";
+    var box=$("pendingList");
+    if(list.length===0){
+      box.innerHTML='<p class="insight-empty">'+(entries.length
+        ? "暂无待收款，客户的钱都到账了。以后记的收入还没确认收款时，会自动出现在这里提醒你。"
+        : "记了收入之后，还没确认收款的会自动出现在这里，拖久了会标红提醒你催款。")+'</p>';
+      return;
+    }
+    box.innerHTML='<div class="pending-list">'+list.map(function(e){
+      var parts=e.date.split("-");
+      var over=pendingAgeDays(e)>=PENDING_OVER_DAYS;
+      return '<div class="pending-item"><div class="pending-main">'+
+        '<div class="pending-title">'+esc(entryClientName(e))+" · "+esc(e.party||e.category)+ageBadgeHtml(e)+'</div>'+
+        '<div class="pending-meta">'+(+parts[0])+' 年 '+(+parts[1])+' 月 '+(+parts[2])+' 日 · '+esc(e.category)+
+        ' · '+invoiceText(e)+'</div></div>'+
+        '<b class="pending-amt'+(over?" over":"")+'">'+fmt(e.amount)+'</b>'+
+        '<span class="uninv-actions">'+
+        '<button type="button" class="edit-btn" data-pending-edit="'+esc(e.id)+'">修改</button>'+
+        '<button type="button" class="mark-btn" data-pending-confirm="'+esc(e.id)+'">确认收款</button>'+
+        '</span></div>';
+    }).join("")+'</div>';
+    Array.prototype.forEach.call(box.querySelectorAll("[data-pending-confirm]"),function(b){
+      b.addEventListener("click",function(){
+        var id=b.getAttribute("data-pending-confirm");
+        entries.forEach(function(e){ if(e.id===id) e.status="settled"; });
+        render(); toast("已确认收款，这笔已结清");
+      });
+    });
+    Array.prototype.forEach.call(box.querySelectorAll("[data-pending-edit]"),function(b){
+      b.addEventListener("click",function(){ startEdit(b.getAttribute("data-pending-edit")); });
+    });
+  }
+  $("todoForm").addEventListener("submit",function(ev){
+    ev.preventDefault();
+    var title=$("todoTitle").value.trim();
+    if(!title){ toast("先写下要做的事"); $("todoTitle").focus(); return; }
+    todos.push({id:uid(),title:title,date:$("todoDate").value||todayStr(),
+      clientId:$("todoClient").value||null,done:false,created:Date.now()});
+    $("todoTitle").value=""; $("todoDate").value=todayStr();
+    renderTodos(); toast("待办已添加");
+  });
+  function renderBoard(){
+    var box=$("boardBody");
+    if(clients.length===0){
+      box.innerHTML='<p class="insight-empty">新建客户后，每家客户会按项目阶段排在这里：洽谈、制作、投放、待回款……今天先忙哪家一目了然。</p>';
+      return;
+    }
+    box.innerHTML='<div class="board">'+STAGES.map(function(stage){
+      var inStage=clients.filter(function(c){return (c.stage||"洽谈中")===stage;});
+      return '<div class="board-col"><h3>'+stage+'<span>'+inStage.length+' 家</span></h3>'+
+        (inStage.length?inStage.map(function(c){
+          var st=clientMonthStats(c.id);
+          return '<button type="button" class="board-chip" data-board-client="'+esc(c.id)+'">'+
+            '<b>'+esc(c.name)+'</b><span>'+periodWord()+'利润 '+fmt(st.bal)+(c.contact?" · "+esc(c.contact):"")+'</span></button>';
+        }).join(""):'<div class="board-empty">暂无</div>')+
+        '</div>';
+    }).join("")+'</div>';
+    Array.prototype.forEach.call(box.querySelectorAll("[data-board-client]"),function(b){
+      b.addEventListener("click",function(){ selectClient(b.getAttribute("data-board-client"),true); });
+    });
+  }
+
+  /* ---------- 每日汇总：选中月份里每一天的收入 / 支出 / 利润 ---------- */
+  function renderDaily(){
+    var box=$("dailyBody");
+    var sel=selectedClientId?clientById(selectedClientId):null;
+    $("dailyBackMonth").hidden = viewMode!=="day";
+    $("dailyHint").textContent = viewYear+" 年 "+(viewMonth+1)+" 月每一天的收入、支出和利润"+
+      (sel?"（只看「"+sel.name+"」）":"")+"，点某一天就能只看那天的账"+
+      (viewMode==="day"?"；想看整月，点「看整月」或上方「每月」。":"。");
+    var k=monthKey(viewYear,viewMonth), byDay={};
+    entries.forEach(function(e){
+      if(e.date.slice(0,7)!==k||!inScope(e))return;
+      var d=byDay[e.date]||(byDay[e.date]={inc:0,exp:0,n:0,pendIn:0});
+      d.n++;
+      if(e.type==="in"){ d.inc+=e.amount; if(e.status==="pending")d.pendIn+=e.amount; }
+      else d.exp+=e.amount;
+    });
+    var days=Object.keys(byDay).sort().reverse();
+    if(days.length===0){
+      box.innerHTML='<p class="insight-empty">'+viewYear+' 年 '+(viewMonth+1)+' 月还没有账目。记几笔之后，这里会一天一行列出每天的收入、支出和利润。</p>';
+      return;
+    }
+    var tInc=0,tExp=0,tN=0,today=todayStr();
+    var html='<div class="daily-row daily-head-row"><span>日期</span><span>收入</span><span>支出</span><span>利润</span><span class="hide-m">笔数</span></div>';
+    html+=days.map(function(ds){
+      var d=byDay[ds], bal=d.inc-d.exp, parts=ds.split("-");
+      tInc+=d.inc; tExp+=d.exp; tN+=d.n;
+      var selected = viewMode==="day" && ds===currentDateStr();
+      return '<button type="button" class="daily-row'+(selected?" selected":"")+'" data-day="'+ds+'" aria-pressed="'+(selected?"true":"false")+'">'+
+        '<span class="d">'+(+parts[1])+' 月 '+(+parts[2])+' 日 · '+weekdayOf(+parts[0],+parts[1]-1,+parts[2])+
+        (ds===today?'<span class="today-tag">今天</span>':"")+
+        (d.pendIn?'<small>待收款 '+fmt(d.pendIn)+'</small>':"")+'</span>'+
+        '<span class="num" style="color:var(--teal)">'+(d.inc?fmt(d.inc):"—")+'</span>'+
+        '<span class="num" style="color:var(--red)">'+(d.exp?fmt(d.exp):"—")+'</span>'+
+        '<span class="num profit" style="color:'+(bal<0?"var(--red)":"var(--ink)")+'">'+fmt(bal)+'</span>'+
+        '<span class="num hide-m" style="color:var(--muted)">'+d.n+' 笔</span></button>';
+    }).join("");
+    html+='<div class="daily-row daily-total"><span class="d">'+(viewMonth+1)+' 月合计</span>'+
+      '<span class="num" style="color:var(--teal)">'+fmt(tInc)+'</span>'+
+      '<span class="num" style="color:var(--red)">'+fmt(tExp)+'</span>'+
+      '<span class="num profit">'+fmt(tInc-tExp)+'</span>'+
+      '<span class="num hide-m">'+tN+' 笔</span></div>';
+    box.innerHTML=html;
+    Array.prototype.forEach.call(box.querySelectorAll("[data-day]"),function(b){
+      b.addEventListener("click",function(){
+        var p=b.getAttribute("data-day").split("-");
+        viewYear=+p[0]; viewMonth=+p[1]-1; viewDay=+p[2];
+        viewMode="day"; render();
+        var t=$("listCard");
+        if(t) t.scrollIntoView({behavior:"smooth",block:"start"});
+        toast("现在看的是 "+periodDesc()+" 的账");
+      });
+    });
+  }
+
+  function render(){ renderStats(); renderDaily(); renderClients(); renderOverview(); renderTodos(); renderPending(); renderBoard(); renderList(); renderCats2(); renderTrend(); }
+
+  /* ---------- export / import / copy ---------- */
+  function download(name,content,type){
+    var blob=new Blob([content],{type:type});
+    var a=document.createElement("a");
+    a.href=URL.createObjectURL(blob); a.download=name;
+    document.body.appendChild(a); a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },400);
+  }
+  function csvCell(v){
+    v=String(v==null?"":v);
+    return /[",\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v;
+  }
+  function exportCsvList(list,filename){
+    if(list.length===0){ toast("这个范围还没有账目可导出"); return; }
+    var rows=[["日期","客户","收支","分类","项目/明细说明","金额(元)","收付方式","状态","发票","备注"]];
+    list.slice().sort(function(a,b){return a.date<b.date?-1:1;}).forEach(function(e){
+      rows.push([e.date,entryClientName(e),e.type==="in"?"收入":"支出",e.category,e.party,
+        (e.type==="in"?e.amount:-e.amount),e.method,statusText(e),
+        e.type==="in"?invoiceText(e):"",e.note]);
+    });
+    download(filename,
+      "﻿"+rows.map(function(r){return r.map(csvCell).join(",");}).join("\r\n"),
+      "text/csv;charset=utf-8");
+    toast("表格已导出，可以用 Excel 打开");
+  }
+  /* ---------- 导出 Excel（.xlsx）：金额是数字、带合计公式，财务能直接用 ----------
+     用和传图识别同一个 SheetJS 库，点导出时才加载；加载失败就退回 CSV。 */
+  var XLSX_URLS=["https://registry.npmmirror.com/xlsx/0.18.5/files/dist/xlsx.full.min.js","https://cdn.bootcdn.net/ajax/libs/xlsx/0.18.5/xlsx.full.min.js","https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js","https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"];
+  var XLSX_MIME="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  function safeFileName(s){ return String(s||"账目").replace(/[\/:*?"<>|]/g,"-"); }
+  function ensureXlsx(){
+    return loadScriptAny(XLSX_URLS).then(function(){
+      if(typeof XLSX==="undefined") throw new Error("no xlsx");
+    });
+  }
+  function xlsxDate(dateStr){
+    var p=dateStr.split("-");
+    return new Date(+p[0],+p[1]-1,+p[2]);
+  }
+  function setColFormats(ws,col,fromRow,toRow,fmtStr){
+    for(var r=fromRow;r<=toRow;r++){
+      var cell=ws[col+r];
+      if(cell) cell.z=fmtStr;
+    }
+  }
+  function buildDetailSheet(list){
+    var sorted=list.slice().sort(function(a,b){
+      return a.date<b.date?-1:(a.date>b.date?1:a.created-b.created); });
+    var rows=[["日期","客户","收支","分类","项目/明细说明","金额(元)","收付方式","状态","发票","备注"]];
+    var inc=0,exp=0;
+    sorted.forEach(function(e){
+      if(e.type==="in")inc+=e.amount;else exp+=e.amount;
+      rows.push([xlsxDate(e.date),entryClientName(e),e.type==="in"?"收入":"支出",e.category,e.party,
+        (e.type==="in"?e.amount:-e.amount),e.method,statusText(e),
+        e.type==="in"?invoiceText(e):"",e.note]);
+    });
+    var last=sorted.length+1; // 明细最后一行（从 1 起）
+    rows.push([]);
+    rows.push(["","","","","收入合计",inc]);
+    rows.push(["","","","","支出合计",exp]);
+    rows.push(["","","","","利润（收入−支出）",inc-exp]);
+    var ws=XLSX.utils.aoa_to_sheet(rows);
+    var incRow=last+2, expRow=last+3, balRow=last+4;
+    ws["F"+incRow]={t:"n",v:inc,f:'SUMIF(C2:C'+last+',"收入",F2:F'+last+')'};
+    ws["F"+expRow]={t:"n",v:exp,f:'-SUMIF(C2:C'+last+',"支出",F2:F'+last+')'};
+    ws["F"+balRow]={t:"n",v:inc-exp,f:"F"+incRow+"-F"+expRow};
+    setColFormats(ws,"A",2,last,"yyyy-mm-dd");
+    setColFormats(ws,"F",2,balRow,"#,##0.00");
+    ws["!cols"]=[{wch:12},{wch:16},{wch:8},{wch:14},{wch:30},{wch:14},{wch:12},{wch:16},{wch:12},{wch:24}];
+    ws["!autofilter"]={ref:"A1:J"+last};
+    return ws;
+  }
+  function buildClientSummarySheet(list){
+    var byName={}, order=[];
+    list.forEach(function(e){
+      var name=entryClientName(e);
+      if(!byName[name]){ byName[name]={name:name,inc:0,cost:0,pending:0,uninvoiced:0,n:0}; order.push(name); }
+      var g=byName[name]; g.n++;
+      if(e.type==="in"){
+        g.inc+=e.amount;
+        if(e.status==="pending")g.pending+=e.amount;
+        if((e.invoice||"not")==="not")g.uninvoiced+=e.amount;
+      }else g.cost+=e.amount;
+    });
+    var groups=order.map(function(n){return byName[n];})
+      .sort(function(a,b){return (b.inc-b.cost)-(a.inc-a.cost);});
+    var rows=[["客户","收入(元)","成本(元)","利润(元)","待收款(元)","未开发票(元)","笔数"]];
+    var t={inc:0,cost:0,pending:0,uninvoiced:0,n:0};
+    groups.forEach(function(g){
+      t.inc+=g.inc;t.cost+=g.cost;t.pending+=g.pending;t.uninvoiced+=g.uninvoiced;t.n+=g.n;
+      rows.push([g.name,g.inc,g.cost,g.inc-g.cost,g.pending,g.uninvoiced,g.n]);
+    });
+    rows.push(["合计",t.inc,t.cost,t.inc-t.cost,t.pending,t.uninvoiced,t.n]);
+    var ws=XLSX.utils.aoa_to_sheet(rows);
+    var last=groups.length+1, totRow=last+1;
+    ["B","C","D","E","F"].forEach(function(col){
+      setColFormats(ws,col,2,totRow,"#,##0.00");
+      var v=ws[col+totRow]?ws[col+totRow].v:0;
+      ws[col+totRow]={t:"n",v:v,f:"SUM("+col+"2:"+col+last+")",z:"#,##0.00"};
+    });
+    ws["!cols"]=[{wch:18},{wch:14},{wch:14},{wch:14},{wch:14},{wch:14},{wch:8}];
+    return ws;
+  }
+  function downloadWorkbook(wb,baseName){
+    var buf=XLSX.write(wb,{bookType:"xlsx",type:"array"});
+    download(baseName+".xlsx",buf,XLSX_MIME);
+  }
+  function exportExcelList(list,baseName,opts){
+    opts=opts||{};
+    if(list.length===0){ toast("这个范围还没有账目可导出"); return; }
+    toast("正在生成 Excel…");
+    ensureXlsx().then(function(){
+      var wb=XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb,buildDetailSheet(list),"账目明细");
+      if(opts.clientSummary) XLSX.utils.book_append_sheet(wb,buildClientSummarySheet(list),"客户汇总");
+      downloadWorkbook(wb,baseName);
+      toast("Excel 已导出："+baseName+".xlsx");
+    }).catch(function(){
+      exportCsvList(list,baseName+".csv");
+      toast("Excel 没能生成，已先导出 CSV 表格，Excel 也能打开");
+    });
+  }
+  function exportStatementExcel(c){
+    var d=statementData(c);
+    if(d.list.length===0){
+      toast("这家客户 "+viewYear+" 年 "+(viewMonth+1)+" 月还没有消费记录，没什么可对账的");
+      return;
+    }
+    var baseName=safeFileName(c.name)+"-"+viewYear+"年"+(viewMonth+1)+"月对账单";
+    toast("正在生成 Excel…");
+    ensureXlsx().then(function(){
+      var rows=[["仟禧广告 · "+c.name+" · "+viewYear+"年"+(viewMonth+1)+"月对账单"],
+        ["生成日期",xlsxDate(todayStr())],[],
+        ["日期","项目/明细","分类","金额(元)","发票","收款状态"]];
+      d.list.forEach(function(e){
+        rows.push([xlsxDate(e.date),e.party||e.category,e.category,e.amount,
+          invoiceText(e),e.status==="pending"?"待收款":"已收款"]);
+      });
+      var last=4+d.list.length; // 明细最后一行（从 1 起）
+      rows.push([]);
+      rows.push(["","","本月合计",d.total]);
+      rows.push(["","","已收款",d.settled]);
+      rows.push(["","","待收款",d.pending]);
+      if(d.uninvoiced)rows.push(["","","未开发票",d.uninvoiced]);
+      if(d.priorN){
+        rows.push(["","","往月未结清（"+d.priorN+" 笔）",d.priorTotal]);
+        rows.push(["","","合计待收款",d.pending+d.priorTotal]);
+      }
+      rows.push([]);
+      rows.push(["请核对以上明细，如有疑问随时联系。谢谢！"]);
+      var ws=XLSX.utils.aoa_to_sheet(rows);
+      var totRow=last+2;
+      ws["D"+totRow]={t:"n",v:d.total,f:"SUM(D5:D"+last+")",z:"#,##0.00"};
+      setColFormats(ws,"A",5,last,"yyyy-mm-dd");
+      setColFormats(ws,"D",5,rows.length,"#,##0.00");
+      if(ws["B2"])ws["B2"].z="yyyy-mm-dd";
+      ws["!cols"]=[{wch:12},{wch:34},{wch:14},{wch:14},{wch:12},{wch:12}];
+      ws["!merges"]=[{s:{r:0,c:0},e:{r:0,c:5}},{s:{r:rows.length-1,c:0},e:{r:rows.length-1,c:5}}];
+      var wb=XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb,ws,"对账单");
+      downloadWorkbook(wb,baseName);
+      toast("对账单 Excel 已导出："+baseName+".xlsx");
+    }).catch(function(){
+      copyText(statementText(c,d),"Excel 没能生成，对账单已复制，可以粘贴发给客户");
+    });
+  }
+  $("exportExcel").addEventListener("click",function(){
+    var sel=selectedClientId?clientById(selectedClientId):null;
+    var name=(sel?safeFileName(sel.name)+"-":"全部客户-")+
+      (viewMode==="day"?currentDateStr():viewYear+"年"+(viewMonth+1)+"月")+"账目";
+    exportExcelList(monthEntries(),name,{clientSummary:!sel});
+  });
+  $("exportAllExcel").addEventListener("click",function(){
+    exportExcelList(entries,"仟禧广告-全部账目-"+todayStr(),{clientSummary:true});
+  });
+  $("backupBtn").addEventListener("click",function(){
+    if(entries.length===0&&clients.length===0&&todos.length===0){ toast("还没有客户、账目或待办可备份"); return; }
+    download("仟禧广告账本备份-"+todayStr()+".json",
+      JSON.stringify({app:"仟禧广告客户记账本",version:2,exportedAt:new Date().toISOString(),clients:clients,entries:entries,todos:todos},null,2),
+      "application/json");
+    toast("备份文件已保存好");
+  });
+  $("importBtn").addEventListener("click",function(){ $("importFile").click(); });
+  $("importFile").addEventListener("change",function(){
+    var f=this.files&&this.files[0]; this.value="";
+    if(!f)return;
+    var reader=new FileReader();
+    reader.onload=function(){
+      try{
+        var data=JSON.parse(reader.result);
+        var list=Array.isArray(data)?data:data.entries;
+        if(!Array.isArray(list))throw new Error("bad");
+        var importedClients=[];
+        if(Array.isArray(data.clients)){
+          data.clients.forEach(function(c){
+            if(!c||typeof c.name!=="string"||!c.name.trim())return;
+            importedClients.push({
+              id:(typeof c.id==="string"&&/^[A-Za-z0-9_-]{1,64}$/.test(c.id))?c.id:uid(),
+              name:c.name.trim().slice(0,30), created:+c.created||Date.now(),
+              contact:String(c.contact||"").slice(0,60),
+              note:String(c.note||"").slice(0,120),
+              stage:STAGES.indexOf(c.stage)>-1?c.stage:"洽谈中" 
+            });
+          });
+        }
+        var knownClientIds={};
+        clients.concat(importedClients).forEach(function(c){knownClientIds[c.id]=1;});
+        var clean=[];
+        list.forEach(function(e){
+          if(!e||(e.type!=="in"&&e.type!=="out"))return;
+          var amt=parseFloat(e.amount);
+          if(!amt||amt<=0||!/^\d{4}-\d{2}-\d{2}$/.test(e.date||""))return;
+          clean.push({
+            id:(typeof e.id==="string"&&/^[A-Za-z0-9_-]{1,64}$/.test(e.id))?e.id:uid(), type:e.type,
+            amount:Math.round(amt*100)/100,
+            category:String(e.category||"其他").slice(0,30),
+            party:String(e.party||"").slice(0,60), date:e.date,
+            method:String(e.method||"其他").slice(0,20),
+            status:e.status==="pending"?"pending":"settled",
+            note:String(e.note||"").slice(0,200),
+            clientId:(typeof e.clientId==="string"&&knownClientIds[e.clientId])?e.clientId:null,
+            invoice:e.type==="in"?((e.invoice==="issued"||e.invoice==="na")?e.invoice:"not"):"",
+            created:+e.created||Date.now()
+          });
+        });
+        if(clean.length===0&&importedClients.length===0&&!(Array.isArray(data.todos)&&data.todos.length)){ toast("这个文件里没有可恢复的客户、账目或待办"); return; }
+        var seenC={}; clients.forEach(function(c){seenC[c.id]=1;});
+        var addedC=0;
+        importedClients.forEach(function(c){ if(!seenC[c.id]){clients.push(c);addedC++;} });
+        var seen={}; entries.forEach(function(e){seen[e.id]=1;});
+        var added=0;
+        clean.forEach(function(e){ if(!seen[e.id]){entries.push(e);added++;} });
+        var addedT=0;
+        if(Array.isArray(data.todos)){
+          var seenT={}; todos.forEach(function(t){seenT[t.id]=1;});
+          data.todos.forEach(function(t){
+            if(!t||typeof t.title!=="string"||!t.title.trim())return;
+            if(!/^\d{4}-\d{2}-\d{2}$/.test(t.date||""))return;
+            var tid=(typeof t.id==="string"&&/^[A-Za-z0-9_-]{1,64}$/.test(t.id))?t.id:uid();
+            if(seenT[tid])return;
+            todos.push({id:tid,title:t.title.trim().slice(0,80),date:t.date,
+              clientId:(typeof t.clientId==="string"&&knownClientIds[t.clientId])?t.clientId:null,
+              done:!!t.done,created:+t.created||Date.now()});
+            addedT++;
+          });
+        }
+        toast((added||addedC||addedT)?("已恢复 "+addedC+" 家客户、"+added+" 笔账、"+addedT+" 件待办"):"这些内容已经在账本里了");
+        render();
+      }catch(err){ toast("导入失败，请选择之前备份的账本文件"); }
+    };
+    reader.readAsText(f);
+  });
+  $("copySummary").addEventListener("click",function(){
+    var list=monthEntries(),inc=0,exp=0,pendIn=0,pendOut=0,uninvoiced=0;
+    list.forEach(function(e){
+      if(e.type==="in"){inc+=e.amount;if(e.status==="pending")pendIn+=e.amount;
+        if((e.invoice||"not")==="not")uninvoiced+=e.amount;}
+      else{exp+=e.amount;if(e.status==="pending")pendOut+=e.amount;}
+    });
+    var sel=selectedClientId?clientById(selectedClientId):null;
+    var text=(sel?sel.name+" · ":"")+periodDesc().replace(/ /g,"")+"账目小结\n"+
+      (sel?"客户消费 ":"收入 ")+fmt(inc)+"（"+list.filter(function(e){return e.type==="in";}).length+" 笔）\n"+
+      (sel?"为其成本 ":"支出 ")+fmt(exp)+"（"+list.filter(function(e){return e.type==="out";}).length+" 笔）\n"+
+      "结余 "+fmt(inc-exp)+
+      (uninvoiced?"\n未开发票 "+fmt(uninvoiced):"")+
+      (pendIn?"\n待收款 "+fmt(pendIn):"")+(pendOut?"\n待付款 "+fmt(pendOut):"");
+    copyText(text,periodWord()+"小结已复制，可以粘贴发送");
+  });
+  function fallbackCopy(text){
+    var ta=document.createElement("textarea");
+    ta.value=text; ta.style.position="fixed"; ta.style.opacity="0";
+    document.body.appendChild(ta); ta.select();
+    try{document.execCommand("copy");}catch(e){}
+    ta.remove();
+  }
+
+  function goForm(){
+    $("formCard").scrollIntoView({behavior:"smooth",block:"start"});
+    setTimeout(function(){ $("amount").focus({preventScroll:true}); },450);
+  }
+  // 点「记一笔」是想记新的：若正改到一半，先退出修改状态，原账保持不变
+  function goFormNew(){
+    if(editingId){ resetForm(); renderList(); }
+    goForm();
+  }
+  $("recordBtn").addEventListener("click",goFormNew);
+
+  /* ---------- 传图识别 / 表格导入 ----------
+     图片在浏览器里用 OCR 识别（Tesseract，中英文），Excel/CSV 直接读表格，
+     粘贴的文字走同一套解析。识别结果先预览核对，用户确认后才入账。 */
+  var importRows=[], importTotal=null, importSourceLabel="";
+  var scriptCache={};
+  function loadScriptOnce(src){
+    if(scriptCache[src]) return scriptCache[src];
+    scriptCache[src]=new Promise(function(resolve,reject){
+      var s=document.createElement("script");
+      var done=false;
+      // 网络连不上时别一直等：12 秒没加载完就放弃，换下一个源
+      var timer=setTimeout(function(){ fail(); },12000);
+      function fail(){
+        if(done) return; done=true; clearTimeout(timer);
+        delete scriptCache[src];
+        if(s.parentNode) s.parentNode.removeChild(s);
+        reject(new Error("load fail"));
+      }
+      s.src=src;
+      s.onload=function(){ if(done) return; done=true; clearTimeout(timer); resolve(); };
+      s.onerror=fail;
+      document.head.appendChild(s);
+    });
+    return scriptCache[src];
+  }
+  // 依次尝试多个源（国内镜像在前），一个连不上自动换下一个
+  function loadScriptAny(urls){
+    var chain=Promise.reject(new Error("start"));
+    urls.forEach(function(u){
+      chain=chain.catch(function(){ return loadScriptOnce(u); });
+    });
+    return chain;
+  }
+  function setOcrStatus(html,progress){
+    var box=$("ocrStatus");
+    box.innerHTML=html+(progress!=null
+      ? '<div class="ocr-bar"><i style="width:'+Math.round(progress*100)+'%"></i></div>' : "");
+  }
+  function detectInvoice(text){
+    if(/无需发票|不用开票|不开票/.test(text)) return "na";
+    if(/未开发票|未开票|没开票|待开票/.test(text)) return "not";
+    if(/已开发票|已开票|发票已开|票已开/.test(text)) return "issued";
+    return "not";
+  }
+  function detectSettled(text){
+    return /已收款|已结清|已到账|款已收|已收齐/.test(text) ? "settled" : "pending";
+  }
+  function extractDate(text){
+    var m=text.match(/(\d{4})[年\-\/.](\d{1,2})[月\-\/.](\d{1,2})日?/);
+    if(m) return m[1]+"-"+pad(+m[2])+"-"+pad(+m[3]);
+    m=text.match(/(?:^|[^\d])(\d{1,2})月(\d{1,2})日/);
+    if(m) return new Date().getFullYear()+"-"+pad(+m[1])+"-"+pad(+m[2]);
+    return null;
+  }
+  function parseAmountCell(v){
+    if(v==null) return null;
+    if(typeof v==="number") return isFinite(v)?v:null;
+    var s=String(v).replace(/[¥￥,\s]/g,"");
+    var m=s.match(/-?\d+(?:\.\d+)?/);
+    if(!m) return null;
+    var n=parseFloat(m[0]);
+    if(/万/.test(s)) n*=10000;
+    return n;
+  }
+  function cleanClientName(s){
+    return String(s||"")
+      .replace(/已开发票|已开票|未开发票|未开票|无需发票|已收款|已结清|已到账|待收款|未收款/g," ")
+      .replace(/[|｜\t:：;；,，、·•\-—_\/\\()（）【】\[\]]+/g," ")
+      .replace(/^\s*\d{1,2}\s+/,"")
+      .replace(/\s+/g," ").trim()
+      .replace(/\s*(消费|收入|成本|支出|回款|金额)$/,"")
+      .trim().slice(0,30);
+  }
+  // 把一行文字解析成 {name, inc, cost, profit, invoice, status, warn}，认不出返回 null
+  function parseTableLine(rawLine){
+    var line=String(rawLine||"").trim();
+    if(!line) return null;
+    var rowDate=extractDate(line);
+    var work=line
+      .replace(/\d{4}[年\-\/.]\d{1,2}[月\-\/.]\d{1,2}日?/g," ")
+      .replace(/\d{1,2}月\d{1,2}日/g," ")
+      .replace(/[¥￥]/g," ")
+      .replace(/(\d),(?=\d{3}\b)/g,"$1")
+      .replace(/(\d),(?=\d{3}\b)/g,"$1");
+    // 行首序号 1. / 1、 不是金额
+    work=work.replace(/^\s*\d{1,2}\s*[\.、)）]\s*/,"");
+    var nums=[], m, re=/-?\d+(?:\.\d+)?\s*万?/g, firstNumAt=-1;
+    while((m=re.exec(work))!==null){
+      if(work.charAt(re.lastIndex)==="%") continue;           // 百分比不是金额
+      var n=parseFloat(m[0]);
+      if(/万/.test(m[0])) n*=10000;
+      if(firstNumAt<0) firstNumAt=m.index;
+      nums.push(n);
+    }
+    var namePart=firstNumAt>=0?work.slice(0,firstNumAt):work;
+    var name=cleanClientName(namePart);
+    if(nums.length===0) return null;
+    if(!name) return null;
+    if(/^(客户|客户名称|名称|收入|消费|成本|利润|金额|发票|合计|总计)$/.test(name)&&nums.length===0) return null;
+    var isTotal=/合计|总计|总和/.test(name);
+    var inc=0,cost=0,profit=null,warn="";
+    if(nums.length===1){
+      if(/成本|支出|花费/.test(work)&&!/收入|消费|回款/.test(work)) cost=nums[0];
+      else inc=nums[0];
+    }else{
+      inc=nums[0]; cost=nums[1];
+      if(nums.length>=3){
+        profit=nums[2];
+        if(Math.abs((inc-cost)-profit)>Math.max(1,Math.abs(profit)*0.01))
+          warn="利润对不上：收入−成本="+fmt(inc-cost)+"，表上写的是 "+fmt(profit)+"，请核对收入和成本";
+      }
+    }
+    return {name:name,inc:inc,cost:cost,profit:profit,invoice:detectInvoice(line),
+      status:detectSettled(line),warn:warn,isTotal:isTotal,date:rowDate};
+  }
+  function parseTableText(text){
+    var rows=[],total=null,skipped=0,foundDate=null;
+    String(text||"").split(/\r?\n/).forEach(function(line){
+      if(!line.trim()) return;
+      // 表头行：有列名但没有金额数字
+      if(/(客户|名称)/.test(line)&&/(收入|消费|成本|利润|金额)/.test(line)&&!/\d{2,}/.test(line)) return;
+      var r=parseTableLine(line);
+      if(!r){ skipped++; return; }
+      if(r.date&&!foundDate) foundDate=r.date;
+      if(r.isTotal){ total=r; return; }
+      if(r.inc<=0&&r.cost<=0){ skipped++; return; }
+      rows.push(r);
+    });
+    return {rows:rows,total:total,skipped:skipped,date:foundDate};
+  }
+  function cellText(v){
+    if(v==null) return "";
+    if(v instanceof Date) return v.getFullYear()+"-"+pad(v.getMonth()+1)+"-"+pad(v.getDate());
+    return String(v).trim();
+  }
+  // Excel/CSV 的二维表格：有表头就按列名对号入座，没有就逐行解析
+  function parseGrid(grid){
+    var headerIdx=-1,cols={};
+    for(var i=0;i<Math.min(grid.length,6);i++){
+      var cells=(grid[i]||[]).map(cellText), map={};
+      cells.forEach(function(c,j){
+        if(/客户|名称|公司/.test(c)&&map.name==null) map.name=j;
+        else if(/收入|消费|回款|销售额/.test(c)&&map.inc==null) map.inc=j;
+        else if(/成本|支出|花费/.test(c)&&map.cost==null) map.cost=j;
+        else if(/利润|结余/.test(c)&&map.profit==null) map.profit=j;
+        else if(/发票/.test(c)&&map.invoice==null) map.invoice=j;
+        else if(/收款|结清|状态/.test(c)&&map.status==null) map.status=j;
+        else if(/日期|时间/.test(c)&&map.date==null) map.date=j;
+      });
+      if(map.name!=null&&(map.inc!=null||map.cost!=null)){ headerIdx=i; cols=map; break; }
+    }
+    if(headerIdx<0){
+      return parseTableText(grid.map(function(r){
+        return (r||[]).map(cellText).join("\t"); }).join("\n"));
+    }
+    var rows=[],total=null,skipped=0,foundDate=null;
+    for(var k=headerIdx+1;k<grid.length;k++){
+      var row=grid[k]||[];
+      var name=cleanClientName(cellText(row[cols.name]));
+      var inc=cols.inc!=null?parseAmountCell(row[cols.inc]):null;
+      var cost=cols.cost!=null?parseAmountCell(row[cols.cost]):null;
+      var profit=cols.profit!=null?parseAmountCell(row[cols.profit]):null;
+      if(!name&&(inc==null&&cost==null)) continue;
+      if(!name||((inc||0)<=0&&(cost||0)<=0)){ skipped++; continue; }
+      var invText=cols.invoice!=null?cellText(row[cols.invoice]):"";
+      var stText=cols.status!=null?cellText(row[cols.status]):"";
+      var dText=cols.date!=null?cellText(row[cols.date]):"";
+      var r={name:name,inc:inc||0,cost:cost||0,profit:profit,
+        invoice:detectInvoice(invText),status:detectSettled(stText),
+        warn:"",isTotal:/合计|总计|总和/.test(name),date:extractDate(dText)};
+      if(profit!=null&&Math.abs((r.inc-r.cost)-profit)>Math.max(1,Math.abs(profit)*0.01))
+        r.warn="利润对不上：收入−成本="+fmt(r.inc-r.cost)+"，表上写的是 "+fmt(profit)+"，请核对收入和成本";
+      if(r.date&&!foundDate) foundDate=r.date;
+      if(r.isTotal){ total=r; continue; }
+      rows.push(r);
+    }
+    return {rows:rows,total:total,skipped:skipped,date:foundDate};
+  }
+  function parseCsvText(text){
+    // 先去掉千分位逗号（12,000），免得被当成 CSV 分隔符拆开
+    text=String(text||"").replace(/(\d),(?=\d{3}(\D|$))/g,"$1")
+                         .replace(/(\d),(?=\d{3}(\D|$))/g,"$1");
+    var grid=text.split(/\r?\n/).filter(function(l){return l.trim();}).map(function(line){
+      var cells=[],cur="",inQ=false;
+      for(var i=0;i<line.length;i++){
+        var ch=line.charAt(i);
+        if(inQ){
+          if(ch==='"'&&line.charAt(i+1)==='"'){cur+='"';i++;}
+          else if(ch==='"') inQ=false;
+          else cur+=ch;
+        }else if(ch==='"') inQ=true;
+        else if(ch===","||ch==="\t"||ch===";"){cells.push(cur);cur="";}
+        else cur+=ch;
+      }
+      cells.push(cur); return cells;
+    });
+    return parseGrid(grid);
+  }
+  function showImportResult(parsed,sourceLabel){
+    importRows=parsed.rows; importTotal=parsed.total; importSourceLabel=sourceLabel;
+    if(parsed.date) $("importDate").value=parsed.date;
+    renderImportResult();
+    if(parsed.rows.length===0){
+      setOcrStatus("没能从"+sourceLabel+"里认出客户和金额。"+
+        "图片的话请拍正、拍清楚再传一次；也可以在下面把文字改成「客户名 收入 成本 发票情况」一行一家，再点「重新识别成账目」。");
+    }else{
+      var tInc=0,tCost=0;
+      parsed.rows.forEach(function(r){tInc+=r.inc;tCost+=r.cost;});
+      setOcrStatus("认出来了：共 <b>"+parsed.rows.length+" 家客户</b>，收入合计 "+fmt(tInc)+
+        "，成本合计 "+fmt(tCost)+"，利润 "+fmt(tInc-tCost)+"。"+
+        (parsed.skipped?"（有 "+parsed.skipped+" 行没认出，已跳过）":"")+
+        "请在下面逐家核对，认错的直接改，改好点最下面的「确认导入」。");
+    }
+  }
+  function importSummaryHtml(){
+    var tInc=0,tCost=0,newN=0;
+    importRows.forEach(function(r){
+      tInc+=+r.inc||0; tCost+=+r.cost||0;
+      if(!clients.some(function(c){return c.name.toLowerCase()===String(r.name).trim().toLowerCase();})) newN++;
+    });
+    var html="共 <b>"+importRows.length+" 家客户</b>（其中 "+newN+" 家是新客户，导入时会自动建好）<br>"+
+      "收入合计 <b>"+fmt(tInc)+"</b> · 成本合计 <b>"+fmt(tCost)+"</b> · 利润 <b>"+fmt(tInc-tCost)+"</b>";
+    if(importTotal&&importTotal.inc>0&&Math.abs(importTotal.inc-tInc)>0.01)
+      html+="<br><span style=\"color:var(--amber)\">注意：表上的合计行收入是 "+fmt(importTotal.inc)+
+        "，和上面各家加起来的 "+fmt(tInc)+" 对不上，可能有数字认错了，请核对。</span>";
+    html+="<br><span style=\"color:var(--muted);font-weight:400\">收入默认记为待收款，只有选了「已确认收款」的才算结清；开发票和收到钱是两回事。</span>";
+    return html;
+  }
+  function renderImportResult(){
+    var box=$("importResult");
+    if(importRows.length===0){ box.innerHTML=""; return; }
+    var html='<label class="import-label">识别结果核对（每家一行，可直接修改）</label><div class="import-rows">';
+    importRows.forEach(function(r,i){
+      var exists=clients.some(function(c){return c.name.toLowerCase()===r.name.trim().toLowerCase();});
+      html+='<div class="import-row"><div class="import-row-grid">'+
+        '<div><label>客户'+(exists?"（已有客户）":"（导入时新建）")+'</label>'+
+        '<input class="row-name" data-imp="'+i+'" data-field="name" type="text" maxlength="30" value="'+esc(r.name)+'"></div>'+
+        '<div><label>消费 / 收入（元）</label>'+
+        '<input data-imp="'+i+'" data-field="inc" type="number" inputmode="decimal" min="0" step="0.01" value="'+(r.inc||0)+'"></div>'+
+        '<div><label>成本（元）</label>'+
+        '<input data-imp="'+i+'" data-field="cost" type="number" inputmode="decimal" min="0" step="0.01" value="'+(r.cost||0)+'"></div>'+
+        '<div class="del-cell"><button type="button" class="del-btn" data-imp-del="'+i+'">删掉这行</button></div>'+
+        '</div><div class="import-row-sub">'+
+        '<div><label>发票</label><select data-imp="'+i+'" data-field="invoice">'+
+          '<option value="issued"'+(r.invoice==="issued"?" selected":"")+'>已开发票</option>'+
+          '<option value="not"'+(r.invoice==="not"?" selected":"")+'>未开发票</option>'+
+          '<option value="na"'+(r.invoice==="na"?" selected":"")+'>无需发票</option></select></div>'+
+        '<div><label>收款状态</label><select data-imp="'+i+'" data-field="status">'+
+          '<option value="pending"'+(r.status==="pending"?" selected":"")+'>待收款（未收款）</option>'+
+          '<option value="settled"'+(r.status==="settled"?" selected":"")+'>已确认收款（已结清）</option></select></div>'+
+        '<div class="profit-note'+(r.warn?" warn":"")+'" data-imp-profit="'+i+'">'+
+          (r.warn?esc(r.warn):"利润 "+fmt((+r.inc||0)-(+r.cost||0)))+'</div>'+
+        '</div></div>';
+    });
+    html+='</div><div class="import-summary" id="importSummary">'+importSummaryHtml()+'</div>'+
+      '<button type="button" class="btn btn-primary import-confirm" id="importConfirmBtn">确认导入到账本</button>';
+    box.innerHTML=html;
+    Array.prototype.forEach.call(box.querySelectorAll("[data-imp]"),function(el){
+      el.addEventListener("input",function(){
+        var i=+el.getAttribute("data-imp"), f=el.getAttribute("data-field");
+        importRows[i][f]=(f==="inc"||f==="cost")?(parseFloat(el.value)||0):el.value;
+        var note=box.querySelector('[data-imp-profit="'+i+'"]');
+        if(note&&!importRows[i].warn)
+          note.textContent="利润 "+fmt((+importRows[i].inc||0)-(+importRows[i].cost||0));
+        $("importSummary").innerHTML=importSummaryHtml();
+      });
+      el.addEventListener("change",function(){
+        var i=+el.getAttribute("data-imp"), f=el.getAttribute("data-field");
+        importRows[i][f]=(f==="inc"||f==="cost")?(parseFloat(el.value)||0):el.value;
+        $("importSummary").innerHTML=importSummaryHtml();
+      });
+    });
+    Array.prototype.forEach.call(box.querySelectorAll("[data-imp-del]"),function(b){
+      b.addEventListener("click",function(){
+        importRows.splice(+b.getAttribute("data-imp-del"),1);
+        renderImportResult();
+        toast("已删掉这一行，不会导入");
+      });
+    });
+    $("importConfirmBtn").addEventListener("click",confirmImport);
+  }
+  function confirmImport(){
+    var date=$("importDate").value||todayStr();
+    var valid=importRows.filter(function(r){
+      return String(r.name||"").trim()&&((+r.inc||0)>0||(+r.cost||0)>0); });
+    if(valid.length===0){ toast("没有可导入的行，先检查客户名和金额"); return; }
+    var newClients=0,entryN=0;
+    valid.forEach(function(r){
+      var name=String(r.name).trim().slice(0,30);
+      var c=null;
+      clients.forEach(function(x){ if(x.name.toLowerCase()===name.toLowerCase()) c=x; });
+      if(!c){
+        c={id:uid(),name:name,contact:"",note:"",stage:"洽谈中",created:Date.now()};
+        clients.push(c); newClients++;
+      }
+      if((+r.inc||0)>0){
+        entries.push({id:uid(),type:"in",amount:Math.round(r.inc*100)/100,
+          category:"客户回款",party:"表格导入",date:date,method:"其他",
+          status:r.status==="settled"?"settled":"pending",
+          note:"来源："+(importSourceLabel||"表格导入"),clientId:c.id,
+          invoice:(r.invoice==="issued"||r.invoice==="na")?r.invoice:"not",
+          created:Date.now()+entryN});
+        entryN++;
+      }
+      if((+r.cost||0)>0){
+        entries.push({id:uid(),type:"out",amount:Math.round(r.cost*100)/100,
+          category:"其他支出",party:"表格导入 · 成本",date:date,method:"其他",
+          status:"settled",note:"来源："+(importSourceLabel||"表格导入"),clientId:c.id,
+          invoice:"",created:Date.now()+entryN});
+        entryN++;
+      }
+    });
+    var p=date.split("-");
+    viewYear=+p[0]; viewMonth=+p[1]-1; viewDay=+p[2]; selectedClientId=null;
+    importRows=[]; importTotal=null;
+    $("importResult").innerHTML=""; $("ocrTextWrap").hidden=true;
+    $("importPreviewImg").hidden=true;
+    setOcrStatus("导入完成："+valid.length+" 家客户"+(newClients?"（新建 "+newClients+" 家）":"")+
+      "，共入账 "+entryN+" 笔，记在 "+periodDesc()+"。下面大客户模块和客户总览已经更新，记错了在账目明细里点「修改」就能改。");
+    render(); closeImport();
+    toast("已导入 "+valid.length+" 家客户、"+entryN+" 笔账");
+    $("clientsCard").scrollIntoView({behavior:"smooth",block:"start"});
+  }
+  /* 图片 OCR：先放大+灰度增强，再交给 Tesseract 识别中文 */
+  function preprocessImage(file){
+    return new Promise(function(resolve,reject){
+      var url=URL.createObjectURL(file), img=new Image();
+      img.onload=function(){
+        try{
+          var scale=1;
+          if(img.naturalWidth<1800) scale=1800/img.naturalWidth;
+          if(img.naturalWidth*scale>2600) scale=2600/img.naturalWidth;
+          if(img.naturalHeight*scale>3400) scale=3400/img.naturalHeight;
+          var w=Math.max(1,Math.round(img.naturalWidth*scale));
+          var h=Math.max(1,Math.round(img.naturalHeight*scale));
+          var canvas=document.createElement("canvas"); canvas.width=w; canvas.height=h;
+          var ctx=canvas.getContext("2d");
+          ctx.fillStyle="#fff"; ctx.fillRect(0,0,w,h);
+          ctx.drawImage(img,0,0,w,h);
+          var data=ctx.getImageData(0,0,w,h), px=data.data;
+          for(var i=0;i<px.length;i+=4){
+            var g=0.299*px[i]+0.587*px[i+1]+0.114*px[i+2];
+            g=(g-128)*1.25+128;                       // 拉开对比度
+            g=g<0?0:(g>255?255:g);
+            px[i]=px[i+1]=px[i+2]=g;
+          }
+          ctx.putImageData(data,0,0);
+          resolve(canvas);
+        }catch(e){ resolve(file); }
+      };
+      img.onerror=function(){ reject(new Error("img")); };
+      img.src=url;
+    });
+  }
+  function handleImageFile(file){
+    if(!file||!/^image\//.test(file.type)){ toast("请选择一张表格图片"); return; }
+    var preview=$("importPreviewImg");
+    preview.src=URL.createObjectURL(file); preview.hidden=false;
+    $("ocrTextWrap").hidden=true; $("importResult").innerHTML=""; importRows=[];
+    setOcrStatus("正在准备识别…首次使用要下载中文识别包，可能要等十几秒，之后就快了。",0.02);
+    openImport(true);
+    Promise.all([
+      loadScriptAny(["https://registry.npmmirror.com/tesseract.js/5.1.1/files/dist/tesseract.min.js","https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"]),
+      preprocessImage(file)
+    ]).then(function(res){
+      if(typeof Tesseract==="undefined") throw new Error("no ocr");
+      return Tesseract.recognize(res[1],"chi_sim+eng",{
+        logger:function(m){
+          if(m.status==="recognizing text")
+            setOcrStatus("正在识别图片里的客户和数字… "+Math.round((m.progress||0)*100)+"%",m.progress||0);
+          else if(/loading|initializing|downloading/i.test(m.status||""))
+            setOcrStatus("正在加载中文识别包…",Math.max(0.05,(m.progress||0)*0.5));
+        }
+      });
+    }).then(function(result){
+      var text=(result&&result.data&&result.data.text)||"";
+      $("ocrText").value=text.trim();
+      $("ocrTextWrap").hidden=false;
+      showImportResult(parseTableText(text),"图片识别");
+    }).catch(function(){
+      $("ocrTextWrap").hidden=false;
+      setOcrStatus("图片识别没能跑起来（可能是网络加载识别包失败）。"+
+        "你可以把表格文字粘贴到下面手动导入，或者把图片发到聊天里让聪明蛋帮你认；"+
+        "也可以传 Excel / CSV 表格文件，那个不用识别、更准确。");
+    });
+  }
+  function handleTableFile(file){
+    if(!file) return;
+    var name=(file.name||"").toLowerCase();
+    $("importPreviewImg").hidden=true;
+    setOcrStatus("正在读取表格文件…",0.3);
+    openImport(true);
+    if(/\.(csv|tsv|txt)$/.test(name)){
+      var reader=new FileReader();
+      reader.onload=function(){
+        var text=String(reader.result||"");
+        $("ocrText").value=text; $("ocrTextWrap").hidden=false;
+        showImportResult(parseCsvText(text),"表格文件");
+      };
+      reader.onerror=function(){ setOcrStatus("这个文件读不出来，换一个 CSV 或 Excel 文件试试。"); };
+      reader.readAsText(file);
+      return;
+    }
+    loadScriptAny(XLSX_URLS)
+      .then(function(){
+        return file.arrayBuffer();
+      }).then(function(buf){
+        if(typeof XLSX==="undefined") throw new Error("no xlsx");
+        var wb=XLSX.read(buf,{type:"array",cellDates:true});
+        var sheet=wb.Sheets[wb.SheetNames[0]];
+        var grid=XLSX.utils.sheet_to_json(sheet,{header:1,raw:true,defval:""});
+        $("ocrText").value=grid.map(function(r){return (r||[]).map(cellText).join("\t");}).join("\n");
+        $("ocrTextWrap").hidden=false;
+        showImportResult(parseGrid(grid),"Excel 表格");
+      }).catch(function(){
+        setOcrStatus("Excel 文件没能读出来（可能是网络加载失败或文件损坏）。"+
+          "可以把表格另存为 CSV 再传，或者复制表格文字粘贴到下面导入。");
+        $("ocrTextWrap").hidden=false;
+      });
+  }
+  function openImport(scroll){
+    $("importCard").hidden=false;
+    $("importCtaBtn").setAttribute("aria-expanded","true");
+    if(scroll) $("importCard").scrollIntoView({behavior:"smooth",block:"start"});
+  }
+  function closeImport(){
+    $("importCard").hidden=true;
+    $("importCtaBtn").setAttribute("aria-expanded","false");
+  }
+  $("importCtaBtn").addEventListener("click",function(){
+    if($("importCard").hidden) openImport(true); else closeImport();
+  });
+  $("importCloseBtn").addEventListener("click",closeImport);
+  // 快速跳转里的「传图识别」也要先展开再滚动
+  Array.prototype.forEach.call(document.querySelectorAll('[data-goto="importCard"]'),function(b){
+    b.addEventListener("click",function(){ openImport(false); });
+  });
+  $("dropzone").addEventListener("click",function(){ $("importImgFile").click(); });
+  $("dropzone").addEventListener("keydown",function(ev){
+    if(ev.key==="Enter"||ev.key===" "){ ev.preventDefault(); $("importImgFile").click(); }
+  });
+  $("importImgFile").addEventListener("change",function(){
+    var f=this.files&&this.files[0]; this.value="";
+    if(f) handleImageFile(f);
+  });
+  $("pickTableBtn").addEventListener("click",function(){ $("importTableFile").click(); });
+  $("importTableFile").addEventListener("change",function(){
+    var f=this.files&&this.files[0]; this.value="";
+    if(f) handleTableFile(f);
+  });
+  ["dragover","dragenter"].forEach(function(evName){
+    $("dropzone").addEventListener(evName,function(ev){
+      ev.preventDefault(); $("dropzone").classList.add("drag"); });
+  });
+  ["dragleave","drop"].forEach(function(evName){
+    $("dropzone").addEventListener(evName,function(ev){
+      ev.preventDefault(); $("dropzone").classList.remove("drag"); });
+  });
+  $("dropzone").addEventListener("drop",function(ev){
+    var f=ev.dataTransfer&&ev.dataTransfer.files&&ev.dataTransfer.files[0];
+    if(!f) return;
+    if(/^image\//.test(f.type)) handleImageFile(f); else handleTableFile(f);
+  });
+  document.addEventListener("paste",function(ev){
+    var items=ev.clipboardData&&ev.clipboardData.items;
+    if(!items) return;
+    for(var i=0;i<items.length;i++){
+      if(/^image\//.test(items[i].type)){
+        var f=items[i].getAsFile();
+        if(f){ ev.preventDefault(); handleImageFile(f); }
+        return;
+      }
+    }
+  });
+  $("pasteTextBtn").addEventListener("click",function(){
+    $("ocrTextWrap").hidden=false;
+    $("ocrText").focus();
+    setOcrStatus("把从 Excel 里复制的表格粘贴到下面（或者一行一家：客户名 收入 成本 已开票/未开票），然后点「重新识别成账目」。");
+  });
+  $("reparseBtn").addEventListener("click",function(){
+    var text=$("ocrText").value;
+    if(!text.trim()){ toast("下面还没有文字，先粘贴表格或传一张图片"); return; }
+    showImportResult(parseCsvText(text),"粘贴的表格文字");
+  });
+  $("sampleTableBtn").addEventListener("click",function(){
+    var sample="客户\t收入\t成本\t利润\t发票\n"+
+      "客户A\t12000\t4500\t7500\t已开票\n"+
+      "客户B\t8600\t3200\t5400\t未开票\n"+
+      "客户C\t15800\t6900\t8900\t已开票\n"+
+      "客户D\t5300\t2100\t3200\t未开票\n"+
+      "合计\t41700\t16700\t25000\t";
+    $("ocrText").value=sample; $("ocrTextWrap").hidden=false;
+    showImportResult(parseCsvText(sample),"示例表格");
+    setOcrStatus("这是一张<b>示例表格</b>，让你先看看识别出来的样子：4 家客户、收入合计 ¥41,700。"+
+      "核对区里可以改数字、删行；点「确认导入」会真的记进账本（试完可在账目明细里删掉），"+
+      "不想入账就直接传你自己的表格图片覆盖它。");
+  });
+  $("importDate").value=todayStr();
+
+  /* ---------- init ---------- */
+  var now=new Date(); viewYear=now.getFullYear(); viewMonth=now.getMonth(); viewDay=now.getDate();
+  setType("in"); resetForm(); $("todoDate").value=todayStr(); render();
+})();
+</script>
+</body>
+</html>
