@@ -130,6 +130,14 @@ tr.duetoday td:first-child{color:var(--amber);font-weight:700}
 .report-input{min-height:38px;border:1px solid var(--line);border-radius:9px;padding:6px 8px;background:var(--card);width:118px;font-size:14px}
 .report-date{width:142px}
 textarea.report-paste{width:100%;min-height:72px;border:1px solid var(--line);border-radius:11px;padding:10px 12px;background:var(--card);resize:vertical;margin-top:8px}
+.rev-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.rev-controls label{font-weight:650;font-size:14px}
+.rev-controls input[type=month]{min-height:42px;border:1px solid var(--line);border-radius:11px;padding:8px 11px;background:var(--card)}
+.rev-preview{margin-top:14px}
+.rev-preview select,.rev-preview input[type=text]{width:100%;min-height:40px;border:1px solid var(--line);border-radius:9px;padding:7px 9px;background:var(--card);font-size:14px}
+.rev-preview .amt-input{font-variant-numeric:tabular-nums;font-weight:650}
+.rev-result{background:var(--green-soft);border-radius:12px;padding:12px 14px;margin-top:14px}
+.rev-result .remind{border-top-color:rgba(0,0,0,.06)}
 .record{border:1px solid var(--line);border-radius:13px;padding:13px;margin-bottom:10px;background:var(--bg)}
 .record.mismatch{border-color:var(--red);background:var(--red-soft)}
 .record-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;font-weight:650}
@@ -439,10 +447,28 @@ form .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px;margin-top:1
     <div id="expiryList"></div>
   </section>
 
-  <section class="card">
-    <h2>📊 营业收入报表提醒</h2>
+  <section class="card" id="revenueCard">
+    <h2>📊 营业收入报表</h2>
+    <p class="hint">每月把各家的营业收入表格或 PDF 上传到这里，页面在本机扫描识别，逐家填好收入，并告诉你每家的情况：比上期涨了还是跌了、有没有达到扣点门槛、哪家还没交。</p>
+    <div class="import-box">
+      <div class="rev-controls">
+        <button class="btn primary" id="btnUploadRevenue" type="button" style="flex:none">📤 上传营业收入表格 / PDF</button>
+        <label>报表月份（文件没写时用） <input type="month" id="revenueMonth"></label>
+      </div>
+      <p>一份表格里有好几家也可以，一次上传多份（每家一份）也可以。支持 Excel（.xlsx）、CSV、PDF、TXT；文件里写了月份就按文件里的，没写就按上面选的月份。识别结果会先列出来给你核对，确认后才填入，原件按商铺归档在本机。</p>
+      <p>如果是拍照/扫描的图片型 PDF，页面读不出文字，就把文件发到聊天里给聪明蛋扫描，再把结果粘贴到下面识别。</p>
+      <textarea class="report-paste" id="revenuePaste" placeholder="也可以把表格内容或聪明蛋扫描的结果粘贴到这里，每行一家，如：&#10;2026年11月&#10;临街1号铺 123456&#10;临街2号铺 营业收入 98,500元"></textarea>
+      <div class="shop-ops">
+        <button class="btn small" id="btnParseRevenuePaste" type="button">识别粘贴内容</button>
+      </div>
+      <div class="progress" id="revenueProgress"></div>
+      <div id="revenuePreview"></div>
+    </div>
+    <div class="subhead">报表提交提醒</div>
     <p class="hint">按每份合同约定的月报/季报周期和提交期限算：已逾期的排最前，然后是已到提交日、未来 30 天内要交的。</p>
     <div id="reportReminders"></div>
+    <div class="subhead">每家营业收入情况</div>
+    <div id="revenueSummary"></div>
   </section>
 
   <section class="card">
@@ -499,6 +525,7 @@ form .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px;margin-top:1
   <div class="foot">应收日按每份合同的约定计算；打开页面时会显示提醒，想让手机到日子自动响，请用「导出日历提醒」导入手机日历。</div>
 </div>
 <input type="file" id="shopPdfInput" accept="application/pdf,.pdf" multiple hidden>
+<input type="file" id="revenueFileInput" accept=".pdf,.xlsx,.xls,.csv,.tsv,.txt,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain" multiple hidden>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -512,6 +539,10 @@ var pdfTargetShopId = null;
 var pdfTargetCat = "contract";
 var pendingClauses = null;
 var reconMonth = (function(){ var d = new Date(); return d.getFullYear() + "-" + pad2(d.getMonth() + 1); })();
+var pendingRevenue = [];
+var pendingRevenueFiles = [];
+var revenueTargetShopId = null;
+var lastRevenueImport = null;
 
 function load(){
   try{ var raw = localStorage.getItem(LS_KEY); var arr = raw ? JSON.parse(raw) : []; return Array.isArray(arr) ? arr : []; }
@@ -653,8 +684,8 @@ function fillPdfLists(){
     listPdfs(cid, cat).then(function(files){
       if(!document.body.contains(box)) return;
       box.innerHTML = files.length ? files.map(function(f){ return pdfItemHtml(f, true); }).join("")
-        : '<p class="muted">还没有归档' + (cat === "report" ? "报表" : "合同") +
-          ' PDF。点下面按钮添加，原件会按这家商铺存在本机。</p>';
+        : '<p class="muted">还没有归档' + (cat === "report" ? "报表文件" : cat === "utility" ? "水电费 PDF" : "合同 PDF") +
+          '。点下面按钮添加，原件会按这家商铺存在本机。</p>';
     });
   });
 }
@@ -1275,10 +1306,6 @@ function render(){
           p:{due:due, amount:utilityTotal(r), periodStart:parseDate(r.month + "-01"), periodEnd:due, key:r.id}});
       }
     });
-    keyDateEvents(c).forEach(function(e){
-      keyDateRows.push([D(iso(e.date)), c.shop, e.type, e.label, e.amount || "",
-        daysBetween(t, e.date), c.remarks || ""]);
-    });
     derivedClauses(c).forEach(function(cl){
       var rd = parseDate(cl.remindDate);
       if(rd && daysBetween(t, rd) <= 30)
@@ -1346,6 +1373,7 @@ function render(){
   reportReminders.sort(function(a, b){ return a.p.due - b.p.due; });
   renderReminders(payReminders, otherReminders, dueSoonRent, dueSoonProperty, dueSoonUtilities);
   renderReportReminders(reportReminders);
+  renderRevenueSummary();
   renderMismatchReminders(mismatches, percentageAlerts);
   renderRecon();
   renderKeyDates();
@@ -1469,12 +1497,12 @@ function renderReminders(payReminders, otherReminders, dueSoonRent, dueSoonPrope
 function renderReportReminders(list){
   var box = $("reportReminders");
   if(!contracts.length){
-    box.innerHTML = '<div class="empty">还没有合同。录入合同时填好报表周期（月报/季报）和提交期限，这里会提醒哪家报表还没交。</div>';
+    box.innerHTML = '<div class="empty">还没有合同。先添加商铺合同，再把每月的营业收入表格或 PDF 上传到上面识别。</div>';
     return;
   }
   var anyCycle = contracts.some(function(c){ return !!c.reportCycle; });
   if(!anyCycle){
-    box.innerHTML = '<div class="empty">已录入的商铺都还没填报表周期。点商铺的「编辑 / 补条款」，把月报/季报和提交期限补上，这里就会开始提醒。</div>';
+    box.innerHTML = '<div class="empty">已录入的商铺都还没填报表周期，暂时没有提交提醒；营业收入照样可以上传到上面识别记录。点商铺的「编辑 / 补条款」补上月报/季报和提交期限后，这里就会开始提醒哪家还没交。</div>';
     return;
   }
   if(!list.length){
@@ -1491,7 +1519,8 @@ function renderReportReminders(list){
       '<div class="meta">' + esc(r.c.tenant) + ' · 提交期限 <b>' + fmtDate(r.p.due) + '</b>（' + reportRuleText(r.c) + '）' +
         '<br>报表期间 ' + fmtDate(r.p.periodStart) + ' 至 ' + fmtDate(r.p.periodEnd) +
         (r.c.reportBreach && r.days < 0 ? '<br>不报违约约定：' + esc(r.c.reportBreach) : '') + '</div>' +
-      '<div class="ops"><button class="btn small" data-act="reportSubmitted" data-id="' + r.c.id + '" data-key="' + r.p.key + '">✓ 已交报表</button>' +
+      '<div class="ops"><button class="btn small" data-act="uploadRevenue" data-id="' + r.c.id + '">📤 上传这家报表</button>' +
+      '<button class="btn small" data-act="reportSubmitted" data-id="' + r.c.id + '" data-key="' + r.p.key + '">✓ 已交报表</button>' +
       '<button class="btn small" data-act="urgeReport" data-id="' + r.c.id + '" data-key="' + r.p.key + '">复制催报表话术</button>' +
       (r.c.tenantPhone ? '<a class="btn small" href="tel:' + esc(r.c.tenantPhone) + '">📞 打电话</a>' : '') +
       '</div></div></div>';
@@ -1799,11 +1828,13 @@ function renderShops(){
       reportHtml = '<h3>营业收入报表（' + reportRuleText(c) + '）</h3>' +
         (prows ? '<table><thead><tr><th>报表期间</th><th>营业收入</th><th>提交日期</th><th>状态</th></tr></thead><tbody>' + prows + '</tbody></table>'
                : '<p class="muted">还没有生成报表期次，请检查合同起止日期。</p>') +
-        '<p class="muted">报表 PDF 发到聊天里给聪明蛋扫描后，把提取结果粘贴到下面导入，营业收入会自动填到对应期间。也可以直接在上表里填金额。</p>' +
+        '<p class="muted">点下面按钮上传这家的营业收入表格或 PDF，页面会扫描识别并填到对应期间；也可以把聪明蛋扫描的结果粘贴导入，或直接在上表里填金额。</p>' +
+        '<div class="shop-ops"><button class="btn small" data-act="uploadRevenue" data-id="' + c.id + '">📤 上传这家营业收入表格 / PDF</button></div>' +
         '<textarea class="report-paste" id="reportPaste-' + c.id + '" placeholder="如：2026年11月 营业收入 123456元，提交日期 2026-12-05"></textarea>' +
         '<div class="shop-ops"><button class="btn small" data-act="importReport" data-id="' + c.id + '">导入报表提取结果</button></div>';
     } else {
-      reportHtml = '<h3>营业收入报表</h3><p class="muted">这家还没填报表周期。合同约定了月报/季报的话，点「编辑 / 补条款」把周期和提交期限补上。</p>';
+      reportHtml = '<h3>营业收入报表</h3><p class="muted">这家还没填报表周期。营业收入照样可以上传识别记录；合同约定了月报/季报的话，点「编辑 / 补条款」把周期和提交期限补上，就会有提交提醒。</p>' +
+        '<div class="shop-ops"><button class="btn small" data-act="uploadRevenue" data-id="' + c.id + '">📤 上传这家营业收入表格 / PDF</button></div>';
     }
 
     var propMonthly = propertyMonthlyAmount(c);
@@ -2013,9 +2044,9 @@ function renderShops(){
         '<h3>合同 PDF 归档（存在本机）</h3>' +
         '<div data-pdf-list="' + c.id + '" data-pdf-cat="contract"><p class="muted">正在读取…</p></div>' +
         '<div class="shop-ops"><button class="btn small" data-act="addPdf" data-cat="contract" data-id="' + c.id + '">＋ 添加合同 PDF</button></div>' +
-        '<h3>营业收入报表 PDF 归档（存在本机，与合同分开）</h3>' +
+        '<h3>营业收入报表文件归档（存在本机，与合同分开）</h3>' +
         '<div data-pdf-list="' + c.id + '" data-pdf-cat="report"><p class="muted">正在读取…</p></div>' +
-        '<div class="shop-ops"><button class="btn small" data-act="addPdf" data-cat="report" data-id="' + c.id + '">＋ 添加报表 PDF</button></div>' +
+        '<div class="shop-ops"><button class="btn small" data-act="uploadRevenue" data-id="' + c.id + '">📤 上传报表表格 / PDF 并识别</button></div>' +
       '</div></details>' +
       '<div class="shop-ops">' +
         '<button class="btn small" data-act="edit" data-id="' + c.id + '">编辑 / 补条款</button>' +
@@ -2234,9 +2265,26 @@ document.addEventListener("click", function(ev){
     return;
   }
 
+  if(act === "confirmRevenue"){ confirmRevenueImport(); return; }
+  if(act === "cancelRevenue"){
+    pendingRevenue = []; pendingRevenueFiles = [];
+    $("revenueProgress").textContent = "";
+    renderRevenuePreview();
+    toast("已取消这次导入");
+    return;
+  }
+  if(act === "removeRevenueRow"){
+    pendingRevenue.splice(+btn.dataset.idx, 1);
+    renderRevenuePreview();
+    return;
+  }
+
   var c = contracts.filter(function(x){ return x.id === btn.dataset.id; })[0];
   if(!c) return;
-  if(act === "paid" || act === "togglePaid"){
+  if(act === "uploadRevenue"){
+    revenueTargetShopId = c.id;
+    $("revenueFileInput").click();
+  } else if(act === "paid" || act === "togglePaid"){
     c.paid = c.paid || {};
     if(act === "togglePaid" && c.paid[btn.dataset.key]) delete c.paid[btn.dataset.key];
     else c.paid[btn.dataset.key] = true;
@@ -2489,6 +2537,390 @@ function importReportText(c){
   save(); render();
   toast("已导入 " + found.length + " 期报表记录");
 }
+/* ---------- 营业收入上传识别（表格 / Excel / PDF，全部在本机） ---------- */
+function makePeriod(year, month, isQuarter){
+  if(isQuarter){
+    var q = Math.floor((month - 1) / 3);
+    return {key: year + "-" + pad2(q * 3 + 1) + "-01", label: year + "年第" + (q + 1) + "季度",
+      months: 3, isQuarter: true};
+  }
+  return {key: year + "-" + pad2(month) + "-01", label: year + "年" + month + "月",
+    months: 1, isQuarter: false};
+}
+function revenuePeriodFromText(text, defaultPeriod, allowFullDate){
+  if(!text) return null;
+  var m, cn = {"一":1,"二":2,"三":3,"四":4};
+  if((m = text.match(/(\d{4})\s*年\s*第?\s*([1-4一二三四])\s*季度/)) ||
+     (m = text.match(/(\d{4})\s*年?\s*Q\s*([1-4])/i))){
+    return makePeriod(+m[1], (cn[m[2]] || +m[2]) * 3 - 2, true);
+  }
+  if((m = text.match(/(\d{4})\s*年\s*(\d{1,2})\s*月/)) && +m[2] >= 1 && +m[2] <= 12)
+    return makePeriod(+m[1], +m[2], false);
+  if(allowFullDate && (m = text.match(/(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/)) && +m[2] >= 1 && +m[2] <= 12)
+    return makePeriod(+m[1], +m[2], false);
+  if((m = text.match(/(\d{4})[-/.](0?[1-9]|1[0-2])(?![-/.]\d|\d)/)))
+    return makePeriod(+m[1], +m[2], false);
+  if(defaultPeriod && /营业|报表|收入|汇总|统计/.test(text) &&
+     (m = text.match(/(?:^|[^\d])(\d{1,2})\s*月(?:份|营业|收入|报表|份|$|[^\d])/)) &&
+     +m[1] >= 1 && +m[1] <= 12){
+    return makePeriod(+defaultPeriod.key.slice(0, 4), +m[1], false);
+  }
+  return null;
+}
+function periodForShop(c, period){
+  if(!period) return null;
+  if(c && c.reportCycle === "quarterly" && !period.isQuarter){
+    var d = parseDate(period.key);
+    return makePeriod(d.getFullYear(), d.getMonth() + 1, true);
+  }
+  return {key: period.key, label: period.label, months: period.months, isQuarter: period.isQuarter};
+}
+function parseAmountCell(s){
+  if(s == null) return null;
+  var t = String(s).trim();
+  if(!t || /%/.test(t)) return null;
+  var m = t.replace(/[¥￥,\s]/g, "").match(/^(-?\d+(?:\.\d+)?)(万)?元?$/);
+  if(!m) m = t.match(/(-?\d[\d,]*(?:\.\d+)?)\s*(万)?\s*元/);
+  if(!m) return null;
+  var v = parseFloat(m[1].replace(/,/g, "")) * (m[2] ? 10000 : 1);
+  return isNaN(v) ? null : Math.round(v * 100) / 100;
+}
+function findLabeledRevenue(text){
+  var groups = [
+    {labels: ["营业收入", "营业额", "销售收入", "销售额", "总收入", "收入金额", "本期收入", "当月收入"], total: false},
+    {labels: ["合计", "总计", "小计"], total: true},
+    {labels: ["收入"], total: false}
+  ];
+  for(var g = 0; g < groups.length; g++){
+    for(var i = 0; i < groups[g].labels.length; i++){
+      var label = groups[g].labels[i], idx = text.indexOf(label);
+      while(idx >= 0){
+        var seg = text.slice(idx + label.length, idx + label.length + 48);
+        var re = /(\d[\d,]*(?:\.\d+)?)\s*(万)?\s*(元|%|年|月|日|号)?/g, m;
+        while((m = re.exec(seg))){
+          var before = seg.slice(0, m.index);
+          if(m[3] === "%" || m[3] === "年" || m[3] === "月" || m[3] === "日" || m[3] === "号") continue;
+          if(/超过|门槛|达到|扣点|比例/.test(before)) continue;
+          var v = parseFloat(m[1].replace(/,/g, "")) * (m[2] ? 10000 : 1);
+          if(v > 0) return {amount: Math.round(v * 100) / 100, isTotal: groups[g].total};
+        }
+        idx = text.indexOf(label, idx + label.length);
+      }
+    }
+  }
+  return null;
+}
+function amountCandidates(text){
+  var out = [], re = /(\d[\d,]*(?:\.\d+)?)\s*(万)?\s*(元|%|年|月|日|号|㎡|平方米)?/g, m;
+  while((m = re.exec(text))){
+    if(m[3] === "%" || m[3] === "年" || m[3] === "月" || m[3] === "日" || m[3] === "号" ||
+       m[3] === "㎡" || m[3] === "平方米") continue;
+    var digits = m[1].replace(/,/g, "");
+    if(/^1[3-9]\d{9}$/.test(digits)) continue;
+    var v = parseFloat(digits) * (m[2] ? 10000 : 1);
+    if(v >= 100) out.push(Math.round(v * 100) / 100);
+  }
+  return out;
+}
+function splitCells(line){
+  var t = String(line || "").trim();
+  if(!t) return [];
+  if(t.indexOf("\t") >= 0) return t.split("\t").map(function(s){ return s.trim(); });
+  if(/[,;，；|]/.test(t)){
+    var cells = [], cur = "", inQ = false;
+    for(var i = 0; i < t.length; i++){
+      var ch = t[i];
+      if(ch === '"'){ if(inQ && t[i + 1] === '"'){ cur += '"'; i++; } else inQ = !inQ; }
+      else if(!inQ && (ch === "," || ch === ";" || ch === "，" || ch === "；" || ch === "|")){
+        cells.push(cur.trim()); cur = "";
+      } else cur += ch;
+    }
+    cells.push(cur.trim());
+    return cells;
+  }
+  if(/\s{2,}/.test(t)) return t.split(/\s{2,}/).map(function(s){ return s.trim(); });
+  return t.split(/\s+/).map(function(s){ return s.trim(); }).filter(Boolean);
+}
+function matchShopByName(name){
+  var n = normalizeName(name);
+  if(!n) return null;
+  var best = null, bestLen = 0;
+  contracts.forEach(function(c){
+    [c.shop, c.tenant].forEach(function(candidate){
+      var cn = normalizeName(candidate);
+      if(!cn) return;
+      var score = 0;
+      if(cn === n) score = 100 + cn.length;
+      else if(cn.length >= 2 && n.indexOf(cn) >= 0) score = 50 + cn.length;
+      else if(n.length >= 2 && cn.indexOf(n) >= 0) score = 40 + n.length;
+      if(score > bestLen){ bestLen = score; best = c; }
+    });
+  });
+  return best;
+}
+function findShopMentions(text){
+  var mentions = [];
+  contracts.forEach(function(c){
+    [c.shop, c.tenant].forEach(function(name){
+      if(!name || name.length < 2) return;
+      var idx = text.indexOf(name);
+      if(idx >= 0) mentions.push({c: c, idx: idx, name: name});
+    });
+  });
+  mentions.sort(function(a, b){ return a.idx - b.idx || b.name.length - a.name.length; });
+  var out = [], seen = {};
+  mentions.forEach(function(m){
+    if(seen[m.c.id]) return;
+    seen[m.c.id] = true; out.push(m);
+  });
+  return out;
+}
+function submittedDateFromText(text){
+  var m = text.match(/(?:提交日期|报送日期|提交于|报送于|填报日期)[^0-9]{0,4}(\d{4}[-年\/\.]\d{1,2}[-月\/\.]\d{1,2})/);
+  return m ? toIsoDate(m[1]) : "";
+}
+function parseRevenueText(text, opts){
+  opts = opts || {};
+  var defaultPeriod = opts.defaultPeriod || null;
+  var defaultShop = opts.defaultShopId
+    ? contracts.filter(function(c){ return c.id === opts.defaultShopId; })[0] : null;
+  var entries = [], currentPeriod = defaultPeriod, header = null;
+
+  function push(shop, rawName, period, revenue, extra){
+    if(revenue == null || !(revenue > 0) || !period) return;
+    var p = periodForShop(shop, period);
+    entries.push({
+      contractId: shop ? shop.id : "", rawName: rawName || (shop ? shop.shop : ""),
+      periodKey: p.key, periodLabel: p.label, periodMonths: p.months, isQuarter: p.isQuarter,
+      revenue: revenue, submittedDate: (extra && extra.submittedDate) || "",
+      isTotal: !!(extra && extra.isTotal), note: (extra && extra.note) || "",
+      sourceName: opts.sourceName || "", fileIdx: opts.fileIdx == null ? -1 : opts.fileIdx
+    });
+  }
+
+  String(text || "").split(/\r?\n/).forEach(function(rawLine){
+    var line = rawLine.trim();
+    if(!line) return;
+    var cells = splitCells(line);
+    var joined = cells.join(" ");
+    var periodInLine = revenuePeriodFromText(line, defaultPeriod, false);
+
+    var isHeader = cells.length >= 2 &&
+      /(营业收入|营业额|销售额|销售收入|总收入|收入金额|收入)/.test(joined) &&
+      /(商铺|店铺|门店|承租方|租户|名称|月份|期间)/.test(joined) &&
+      !amountCandidates(line).length;
+    if(isHeader){
+      header = {name: -1, revenue: -1, period: -1, date: -1};
+      cells.forEach(function(cell, i){
+        if(/(商铺|店铺|门店|承租方|租户)/.test(cell) && header.name < 0) header.name = i;
+        else if(/名称/.test(cell) && header.name < 0) header.name = i;
+        if(/(营业收入|营业额|销售额|销售收入|总收入|收入金额)/.test(cell) &&
+           !/(扣点|租金|物业|水电)/.test(cell)) header.revenue = i;
+        else if(/^收入/.test(cell) && header.revenue < 0) header.revenue = i;
+        if(/(月份|报表期|期间|统计期)/.test(cell)) header.period = i;
+        if(/提交日期|报送日期|填报日期/.test(cell)) header.date = i;
+      });
+      if(header.revenue < 0) header = null;
+      else if(header.name < 0) header.name = 0;
+      if(periodInLine) currentPeriod = periodInLine;
+      return;
+    }
+
+    if(header && cells.length > Math.max(header.name, header.revenue)){
+      var rawName = cells[header.name] || "";
+      if(/^(合计|总计|小计|平均|总收入)/.test(rawName)) return;
+      var rev = parseAmountCell(cells[header.revenue]);
+      if(rawName && rev != null && rev > 0 && !/营业收入|商铺|店铺/.test(rawName)){
+        var shopH = matchShopByName(rawName) || defaultShop;
+        var periodH = currentPeriod;
+        if(header.period >= 0 && cells[header.period])
+          periodH = revenuePeriodFromText(cells[header.period], defaultPeriod, true) || periodH;
+        else if(periodInLine) periodH = periodInLine;
+        push(shopH, rawName, periodH, rev, {
+          submittedDate: header.date >= 0 ? toIsoDate(cells[header.date]) : submittedDateFromText(line)
+        });
+        return;
+      }
+      if(rawName && rev == null) return;
+    }
+
+    var mentions = findShopMentions(line);
+    if(mentions.length >= 2){
+      mentions.forEach(function(mn, i){
+        var seg = line.slice(mn.idx, i + 1 < mentions.length ? mentions[i + 1].idx : line.length);
+        var labeled = findLabeledRevenue(seg);
+        var amount = labeled ? labeled.amount : null;
+        var note = "";
+        if(amount == null && !/(租金|物业费|水电费)/.test(seg)){
+          var cands = amountCandidates(seg);
+          if(cands.length){ amount = Math.max.apply(null, cands); note = "按行内最大金额识别，请核对"; }
+        }
+        if(amount != null)
+          push(mn.c, mn.c.shop, periodInLine || currentPeriod, amount,
+            {isTotal: labeled && labeled.isTotal, note: note, submittedDate: submittedDateFromText(seg)});
+      });
+      if(periodInLine) currentPeriod = periodInLine;
+      return;
+    }
+
+    var shop = mentions.length ? mentions[0].c : defaultShop;
+    var labeled2 = findLabeledRevenue(line);
+    var amount2 = labeled2 ? labeled2.amount : null;
+    var note2 = "";
+    if(amount2 == null && shop && !/(租金|物业费|水电费|保证金)/.test(line)){
+      var cands2 = amountCandidates(line);
+      if(cands2.length && (mentions.length || cells.length >= 2)){
+        amount2 = Math.max.apply(null, cands2);
+        if(cands2.length > 1) note2 = "按行内最大金额识别，请核对";
+      }
+    }
+    if(shop && amount2 != null){
+      push(shop, shop.shop, periodInLine || currentPeriod, amount2,
+        {isTotal: labeled2 && labeled2.isTotal, note: note2, submittedDate: submittedDateFromText(line)});
+      if(periodInLine) currentPeriod = periodInLine;
+      return;
+    }
+
+    if(!shop && cells.length >= 2){
+      var nameCell = cells[0].replace(/^\d+[.、]\s*/, "");
+      var lastAmount = null;
+      for(var ci = cells.length - 1; ci >= 1; ci--){
+        var av = parseAmountCell(cells[ci]);
+        if(av != null && av > 0){ lastAmount = av; break; }
+      }
+      if(lastAmount != null && /[\u4e00-\u9fa5]/.test(nameCell) && nameCell.length >= 2 &&
+         !/(合计|总计|小计|报表|月份|期间|营业收入|收入|商铺|店铺|名称|日期)/.test(nameCell)){
+        push(matchShopByName(nameCell), nameCell, periodInLine || currentPeriod, lastAmount,
+          {submittedDate: submittedDateFromText(line)});
+        if(periodInLine) currentPeriod = periodInLine;
+        return;
+      }
+    }
+    var sdLine = submittedDateFromText(line);
+    if(sdLine && entries.length && !entries[entries.length - 1].submittedDate)
+      entries[entries.length - 1].submittedDate = sdLine;
+    if(periodInLine) currentPeriod = periodInLine;
+  });
+
+  var deduped = [], byKey = {};
+  entries.forEach(function(e){
+    var k = (e.contractId || e.rawName) + "|" + e.periodKey;
+    var prev = byKey[k];
+    if(!prev){ byKey[k] = e; deduped.push(e); return; }
+    if(prev.revenue === e.revenue) return;
+    if(e.isTotal && !prev.isTotal){
+      deduped[deduped.indexOf(prev)] = e; byKey[k] = e;
+    } else if(!(prev.isTotal && !e.isTotal)){
+      e.note = (e.note ? e.note + "；" : "") + "同期间识别到多条金额，已保留最后一条，请核对";
+      deduped[deduped.indexOf(prev)] = e; byKey[k] = e;
+    }
+  });
+  return deduped;
+}
+function revenueEntriesOf(c){
+  var periods = {};
+  reportPeriods(c).forEach(function(p){ periods[p.key] = p; });
+  return Object.keys(c.reports || {}).map(function(key){
+    var rec = c.reports[key] || {};
+    var p = periods[key];
+    var d = parseDate(key);
+    return {
+      key: key,
+      label: rec.periodLabel || (p ? p.label : d ? d.getFullYear() + "年" + (d.getMonth() + 1) + "月" : key),
+      months: rec.periodMonths || (c.reportCycle === "quarterly" ? 3 : 1),
+      revenue: rec.revenue === "" || rec.revenue == null ? null : num(rec.revenue),
+      submitted: !!rec.submitted, submittedDate: rec.submittedDate || "",
+      source: rec.source || ""
+    };
+  }).filter(function(e){ return e.revenue != null && e.revenue > 0; })
+    .sort(function(a, b){ return a.key < b.key ? -1 : 1; });
+}
+function revenueSituationText(c, periodKey, revenue, periodMonths){
+  var parts = [];
+  var prev = revenueEntriesOf(c).filter(function(e){ return e.key < periodKey; }).pop();
+  if(prev){
+    var diff = Math.round((revenue - prev.revenue) * 100) / 100;
+    var pct = prev.revenue ? diff / prev.revenue * 100 : 0;
+    parts.push("比上期（" + prev.label + " " + money(prev.revenue) + "）" +
+      (diff === 0 ? "持平" : (diff > 0 ? "涨 " : "跌 ") + money(Math.abs(diff)) +
+        "（" + (pct > 0 ? "+" : "") + pct.toFixed(1) + "%）"));
+  } else parts.push("暂无上期收入记录");
+  var ev = percentageEval(c, revenue, periodMonths || 1, monthlyAt(c, parseDate(periodKey) || today()));
+  if(ev){
+    if(ev.reached)
+      parts.push("⚠️ 已达到扣点门槛 " + money(ev.threshold) +
+        (ev.estimate ? "，估算扣点约 " + money(ev.estimate) + "，请按合同核对" : ""));
+    else
+      parts.push("距扣点门槛 " + money(ev.threshold) + " 还差 " + money(ev.threshold - revenue) +
+        "（已达到 " + Math.round(revenue / ev.threshold * 100) + "%），仍按固定租金");
+  }
+  return parts.join("；");
+}
+function renderRevenueSummary(){
+  var box = $("revenueSummary");
+  if(!box) return;
+  if(!contracts.length){
+    box.innerHTML = '<div class="empty">还没有商铺。添加合同后，把每月的营业收入表格或 PDF 上传到上面，这里会逐家告诉你收入情况。</div>';
+    return;
+  }
+  var t = today();
+  var items = contracts.filter(function(c){
+    return c.reportCycle || revenueEntriesOf(c).length;
+  }).map(function(c){
+    var entries = revenueEntriesOf(c);
+    var latest = entries.length ? entries[entries.length - 1] : null;
+    var next = nextReportDue(c);
+    var overdue = reportPeriods(c).filter(function(p){ return !p.submitted && p.due < t; });
+    var ev = latest ? percentageEval(c, latest.revenue, latest.months,
+      monthlyAt(c, parseDate(latest.key) || t)) : null;
+    return {c: c, latest: latest, next: next, overdue: overdue, ev: ev,
+      alert: (ev && ev.reached ? 2 : 0) + (overdue.length ? 1 : 0)};
+  });
+  if(!items.length){
+    box.innerHTML = '<div class="empty">还没有营业收入记录。把这个月的表格或 PDF 上传到上面识别，这里就会逐家显示收入、涨跌和扣点情况。</div>';
+    return;
+  }
+  items.sort(function(a, b){
+    if(b.alert !== a.alert) return b.alert - a.alert;
+    return (b.latest ? b.latest.revenue : 0) - (a.latest ? a.latest.revenue : 0);
+  });
+  var withRevenue = items.filter(function(x){ return x.latest; }).length;
+  var overdueCount = items.filter(function(x){ return x.overdue.length; }).length;
+  var reachedCount = items.filter(function(x){ return x.ev && x.ev.reached; }).length;
+  box.innerHTML = '<p class="hint" style="margin-bottom:2px">共 ' + items.length + ' 家需要交报表，已有收入记录 ' +
+    withRevenue + ' 家' +
+    (overdueCount ? '，<b style="color:var(--red)">' + overdueCount + ' 家报表逾期未交</b>' : '，没有逾期未交的') +
+    (reachedCount ? '，<b style="color:var(--red)">' + reachedCount + ' 家达到扣点门槛</b>' : '') + '。</p>' +
+    items.map(function(x){
+      var c = x.c, tags = "", dot = "green";
+      if(x.ev && x.ev.reached){ tags += '<span class="tag red">⚠️ 达到扣点门槛</span>'; dot = "red"; }
+      if(x.overdue.length){
+        tags += '<span class="tag red">' + esc(x.overdue[x.overdue.length - 1].label) + '报表逾期未交</span>';
+        dot = "red";
+      }
+      if(!x.latest){ tags += '<span class="tag amber">还没有收入记录</span>'; if(dot === "green") dot = ""; }
+      else if(x.ev && !x.ev.reached) tags += '<span class="tag green">未达扣点 · 固定租金</span>';
+      var meta = "";
+      if(x.latest){
+        meta += esc(x.latest.label) + '营业收入 <b>' + money(x.latest.revenue) + '</b>，' +
+          esc(revenueSituationText(c, x.latest.key, x.latest.revenue, x.latest.months)) + '。';
+        if(x.latest.submittedDate) meta += '<br>提交日期 ' + esc(x.latest.submittedDate) +
+          (x.latest.source ? ' · 来源 ' + esc(x.latest.source) : '');
+      } else {
+        meta += '还没有记录过营业收入，上传表格或 PDF 后会自动填进来。';
+      }
+      if(x.next) meta += '<br>待交：' + esc(x.next.label) + '报表，' + fmtDate(x.next.due) + '前提交' +
+        (x.next.due < t ? '（已逾期 ' + daysBetween(x.next.due, t) + ' 天）' : '') + '。';
+      if(!c.reportCycle) meta += '<br>这家还没设置报表周期，补上后会有提交提醒。';
+      return '<div class="remind"><div class="dot ' + dot + '"></div><div class="main">' +
+        '<div class="title">' + esc(c.shop) + tags + '</div>' +
+        '<div class="meta">' + esc(c.tenant) + ' · ' + meta + '</div>' +
+        '<div class="ops"><button class="btn small" data-act="uploadRevenue" data-id="' + c.id + '">📤 上传这家报表</button></div>' +
+        '</div>' +
+        (x.latest ? '<div class="amt">' + money(x.latest.revenue) + '<small>' + esc(x.latest.label) + '</small></div>' : '') +
+        '</div>';
+    }).join("");
+}
 /* ---------- 本地提取 PDF 文字（无外部库，尽力而为） ---------- */
 function bytesToLatin1(bytes){
   var s = "", chunk = 8192;
@@ -2599,6 +3031,387 @@ function extractPdfText(file){
     });
   });
 }
+/* ---------- 本地读取 Excel (.xlsx) 和表格文件（无外部库） ---------- */
+function inflateRawBytes(bytes){
+  if(!window.DecompressionStream) return Promise.reject(new Error("no ds"));
+  var ds = new DecompressionStream("deflate-raw");
+  var stream = new Blob([bytes]).stream().pipeThrough(ds);
+  return new Response(stream).arrayBuffer().then(function(buf){ return new Uint8Array(buf); });
+}
+function unzipEntries(buf){
+  var bytes = new Uint8Array(buf);
+  var view = new DataView(buf);
+  var eocd = -1;
+  for(var i = bytes.length - 22; i >= Math.max(0, bytes.length - 65558); i--){
+    if(view.getUint32(i, true) === 0x06054b50){ eocd = i; break; }
+  }
+  if(eocd < 0) throw new Error("not zip");
+  var count = view.getUint16(eocd + 10, true);
+  var offset = view.getUint32(eocd + 16, true);
+  var entries = {};
+  for(var n = 0; n < count; n++){
+    if(view.getUint32(offset, true) !== 0x02014b50) break;
+    var method = view.getUint16(offset + 10, true);
+    var compSize = view.getUint32(offset + 20, true);
+    var nameLen = view.getUint16(offset + 28, true);
+    var extraLen = view.getUint16(offset + 30, true);
+    var commentLen = view.getUint16(offset + 32, true);
+    var localOffset = view.getUint32(offset + 42, true);
+    var name = new TextDecoder("utf-8").decode(bytes.subarray(offset + 46, offset + 46 + nameLen));
+    var localNameLen = view.getUint16(localOffset + 26, true);
+    var localExtraLen = view.getUint16(localOffset + 28, true);
+    var dataStart = localOffset + 30 + localNameLen + localExtraLen;
+    entries[name] = {method: method, data: bytes.subarray(dataStart, dataStart + compSize)};
+    offset += 46 + nameLen + extraLen + commentLen;
+  }
+  return entries;
+}
+function zipEntryBytes(entries, name){
+  var e = entries[name];
+  if(!e) return Promise.resolve(null);
+  if(e.method === 0) return Promise.resolve(e.data);
+  if(e.method === 8) return inflateRawBytes(e.data);
+  return Promise.reject(new Error("zip method " + e.method));
+}
+function zipEntryText(entries, name){
+  return zipEntryBytes(entries, name).then(function(bytes){
+    return bytes ? new TextDecoder("utf-8").decode(bytes) : null;
+  });
+}
+function xmlUnescape(s){
+  return String(s || "").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+    .replace(/&#(\d+);/g, function(_, n){ return String.fromCharCode(+n); })
+    .replace(/&amp;/g, "&");
+}
+function xmlTexts(xml){
+  var out = [], re = /<t[^>]*>([\s\S]*?)<\/t>/g, m;
+  while((m = re.exec(xml))) out.push(xmlUnescape(m[1]));
+  return out.join("");
+}
+function extractXlsxText(file){
+  return file.arrayBuffer().then(function(buf){
+    var entries = unzipEntries(buf);
+    return Promise.all([
+      zipEntryText(entries, "xl/sharedStrings.xml"),
+      zipEntryText(entries, "xl/styles.xml"),
+      zipEntryText(entries, "xl/workbook.xml"),
+      zipEntryText(entries, "xl/_rels/workbook.xml.rels")
+    ]).then(function(parts){
+      var shared = [];
+      if(parts[0]){
+        var siRe = /<si>([\s\S]*?)<\/si>/g, sm;
+        while((sm = siRe.exec(parts[0]))) shared.push(xmlTexts(sm[1]));
+      }
+      var dateStyle = {};
+      if(parts[1]){
+        var customFmt = {}, fm;
+        var fmtRe = /<numFmt[^>]*numFmtId="(\d+)"[^>]*formatCode="([^"]*)"/g;
+        while((fm = fmtRe.exec(parts[1]))) customFmt[fm[1]] = fm[2];
+        var xfs = parts[1].match(/<cellXfs[^>]*>([\s\S]*?)<\/cellXfs>/);
+        if(xfs){
+          var xfRe = /<xf[^>]*numFmtId="(\d+)"/g, xm, xi = 0;
+          while((xm = xfRe.exec(xfs[1]))){
+            var id = +xm[1];
+            var code = customFmt[xm[1]] || "";
+            if((id >= 14 && id <= 22) || (id >= 27 && id <= 36) || (id >= 45 && id <= 47) ||
+               id === 50 || id === 57 || /[ymd]/i.test(code.replace(/\[[^\]]*\]/g, "")))
+              dateStyle[xi] = true;
+            xi++;
+          }
+        }
+      }
+      var rels = {};
+      if(parts[3]){
+        var relRe = /<Relationship[^>]*Id="([^"]+)"[^>]*Target="([^"]+)"/g, rm;
+        while((rm = relRe.exec(parts[3]))) rels[rm[1]] = rm[2];
+        var relRe2 = /<Relationship[^>]*Target="([^"]+)"[^>]*Id="([^"]+)"/g;
+        while((rm = relRe2.exec(parts[3]))) rels[rm[2]] = rm[1];
+      }
+      var sheets = [];
+      if(parts[2]){
+        var sheetRe = /<sheet[^>]*name="([^"]*)"[^>]*r:id="([^"]+)"/g, shm;
+        while((shm = sheetRe.exec(parts[2]))){
+          var target = rels[shm[2]] || "";
+          var path = target.charAt(0) === "/" ? target.slice(1)
+            : target.indexOf("xl/") === 0 ? target : "xl/" + target.replace(/^\.\//, "");
+          sheets.push({name: xmlUnescape(shm[1]), path: path});
+        }
+      }
+      if(!sheets.length)
+        sheets = Object.keys(entries).filter(function(k){ return /^xl\/worksheets\/sheet\d+\.xml$/.test(k); })
+          .sort().map(function(k){ return {name: "", path: k}; });
+      return Promise.all(sheets.map(function(sheet){
+        return zipEntryText(entries, sheet.path).then(function(xml){
+          if(!xml) return "";
+          var rows = {};
+          var cellRe = /<c\s+([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g, cm;
+          while((cm = cellRe.exec(xml))){
+            var attrs = cm[1], inner = cm[2] || "";
+            var ref = (attrs.match(/\br="([A-Z]+)(\d+)"/) || []);
+            if(!ref[1]) continue;
+            var col = 0;
+            for(var i = 0; i < ref[1].length; i++) col = col * 26 + (ref[1].charCodeAt(i) - 64);
+            col -= 1;
+            var type = (attrs.match(/\bt="([^"]+)"/) || [])[1] || "";
+            var styleIdx = (attrs.match(/\bs="(\d+)"/) || [])[1];
+            var value = "";
+            var vMatch = inner.match(/<v>([\s\S]*?)<\/v>/);
+            if(type === "s" && vMatch) value = shared[+vMatch[1]] || "";
+            else if(type === "inlineStr") value = xmlTexts(inner);
+            else if(vMatch) value = xmlUnescape(vMatch[1]);
+            if(value !== "" && styleIdx != null && dateStyle[+styleIdx] && /^\d+(\.\d+)?$/.test(value)){
+              var serial = Math.floor(+value);
+              if(serial > 20000 && serial < 80000){
+                var d = new Date(Date.UTC(1899, 11, 30) + serial * 86400000);
+                value = d.getUTCFullYear() + "-" + pad2(d.getUTCMonth() + 1) + "-" + pad2(d.getUTCDate());
+              }
+            }
+            var rowNum = +ref[2];
+            rows[rowNum] = rows[rowNum] || [];
+            rows[rowNum][col] = String(value).replace(/[\t\r\n]+/g, " ");
+          }
+          var lines = Object.keys(rows).sort(function(a, b){ return a - b; }).map(function(r){
+            var cells = rows[r];
+            var last = cells.length - 1;
+            while(last > 0 && !cells[last]) last--;
+            var out = [];
+            for(var i = 0; i <= last; i++) out.push(cells[i] || "");
+            return out.join("\t");
+          }).filter(function(l){ return l.trim(); });
+          return (sheet.name ? sheet.name + "\n" : "") + lines.join("\n");
+        }).catch(function(){ return ""; });
+      })).then(function(texts){ return texts.filter(Boolean).join("\n"); });
+    });
+  });
+}
+function decodeTextBuffer(buf){
+  try{ return new TextDecoder("utf-8", {fatal: true}).decode(buf); }
+  catch(e){
+    try{ return new TextDecoder("gb18030").decode(buf); }
+    catch(e2){ return new TextDecoder("utf-8").decode(buf); }
+  }
+}
+function readRevenueFile(file){
+  var name = (file.name || "").toLowerCase();
+  if(/\.pdf$/.test(name) || file.type === "application/pdf") return extractPdfText(file);
+  if(/\.xlsx$/.test(name)) return extractXlsxText(file);
+  if(/\.xls$/.test(name))
+    return Promise.reject(new Error("这是旧版 .xls 表格，页面读不了。请在 Excel/WPS 里另存为 .xlsx 或 CSV 再上传，或把文件发到聊天里给聪明蛋扫描"));
+  if(/\.(csv|tsv|txt)$/.test(name) || /^text\//.test(file.type || ""))
+    return file.arrayBuffer().then(decodeTextBuffer);
+  return Promise.reject(new Error("这个文件类型页面读不了，请上传 Excel（.xlsx）、CSV、PDF 或 TXT；拍照/扫描图片请发到聊天里给聪明蛋扫描"));
+}
+function defaultRevenuePeriod(){
+  var v = $("revenueMonth") ? $("revenueMonth").value : "";
+  var m = String(v || "").match(/^(\d{4})-(\d{1,2})$/);
+  if(m) return makePeriod(+m[1], +m[2], false);
+  var d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1);
+  return makePeriod(d.getFullYear(), d.getMonth() + 1, false);
+}
+function handleRevenueFiles(files, targetShopId){
+  if(!contracts.length){ toast("还没有商铺合同，先添加一家再上传报表"); return; }
+  var progress = $("revenueProgress");
+  progress.textContent = "正在扫描识别 " + files.length + " 个文件…";
+  lastRevenueImport = null;
+  var allEntries = [], errors = [], firstText = "";
+  var chain = Promise.resolve();
+  files.forEach(function(file, fileIdx){
+    chain = chain.then(function(){
+      return readRevenueFile(file).then(function(text){
+        if(!firstText && text) firstText = text;
+        if(!text || text.trim().length < 4){
+          errors.push("「" + file.name + "」里没读到文字，可能是拍照/扫描的图片型文件。把文件发到聊天里给聪明蛋扫描，再把结果粘贴到上面识别。");
+          return;
+        }
+        var byName = matchShopByName(file.name.replace(/\.[^.]+$/, ""));
+        var found = parseRevenueText(text, {
+          defaultPeriod: defaultRevenuePeriod(),
+          defaultShopId: targetShopId || (byName ? byName.id : null),
+          sourceName: file.name, fileIdx: fileIdx
+        });
+        if(found.length) allEntries = allEntries.concat(found);
+        else errors.push("「" + file.name + "」没识别出营业收入。请确认表格里有商铺名称和营业收入金额，或把文件发到聊天里给聪明蛋扫描。");
+      }).catch(function(err){
+        errors.push("「" + file.name + "」：" + (err && err.message ? err.message : "读取失败，请换个文件再试"));
+      });
+    });
+  });
+  chain.then(function(){
+    if(allEntries.length){
+      pendingRevenue = allEntries;
+      pendingRevenueFiles = files;
+      progress.textContent = "识别出 " + allEntries.length + " 条，请逐家核对商铺、期间和金额，确认后填入。" +
+        (errors.length ? " " + errors.join(" ") : "");
+      renderRevenuePreview();
+      $("revenueCard").scrollIntoView({behavior: "smooth", block: "start"});
+    } else {
+      pendingRevenue = []; pendingRevenueFiles = [];
+      progress.textContent = errors.join(" ") || "没识别出营业收入。";
+      if(firstText) $("revenuePaste").value = firstText.slice(0, 4000);
+      renderRevenuePreview();
+    }
+  });
+}
+function renderRevenuePreview(){
+  var box = $("revenuePreview");
+  if(!box) return;
+  if(!pendingRevenue.length){
+    if(lastRevenueImport && lastRevenueImport.length){
+      box.innerHTML = '<div class="rev-result"><b>✅ 已填入 ' + lastRevenueImport.length +
+        ' 条营业收入，每家情况如下：</b>' + lastRevenueImport.map(function(line){
+          return '<div class="remind"><div class="main"><div class="meta" style="color:inherit">' +
+            esc(line) + '</div></div></div>';
+        }).join("") + '</div>';
+    } else box.innerHTML = "";
+    return;
+  }
+  var options = function(selected){
+    return '<option value="">请选择商铺</option>' + contracts.map(function(c){
+      return '<option value="' + c.id + '"' + (c.id === selected ? " selected" : "") + '>' +
+        esc(c.shop) + '</option>';
+    }).join("");
+  };
+  var rows = pendingRevenue.map(function(e, i){
+    var c = contracts.filter(function(x){ return x.id === e.contractId; })[0];
+    var situation = "", notes = [];
+    if(e.note) notes.push(e.note);
+    if(e.sourceName) notes.push("来源：" + e.sourceName);
+    if(c){
+      situation = revenueSituationText(c, e.periodKey, e.revenue, e.periodMonths);
+      var existing = c.reports && c.reports[e.periodKey];
+      if(existing && existing.revenue !== "" && existing.revenue != null &&
+         num(existing.revenue) !== e.revenue)
+        notes.push("将覆盖原来记录的 " + money(num(existing.revenue)));
+      if(!c.reportCycle) notes.push("这家还没设置报表周期，收入会先记下");
+      var start = parseDate(c.start), end = parseDate(c.end), pStart = parseDate(e.periodKey);
+      if(start && end && pStart && (pStart < addMonths(start, -1) || pStart > end))
+        notes.push("期间不在合同期内，请核对月份");
+    } else {
+      situation = "没匹配到商铺（文件里写的是「" + e.rawName + "」），请在左边选择是哪家，或删掉这一行";
+    }
+    return '<tr><td data-label="商铺"><select data-rev-assign="' + i + '" aria-label="选择商铺">' +
+        options(e.contractId) + '</select></td>' +
+      '<td data-label="期间">' + esc(e.periodLabel) + '</td>' +
+      '<td data-label="营业收入"><input type="text" inputmode="decimal" class="amt-input" data-rev-amount="' + i +
+        '" value="' + esc(e.revenue) + '" aria-label="营业收入金额"></td>' +
+      '<td data-label="每家情况"><span>' + esc(situation) +
+        (notes.length ? '<br><small>' + esc(notes.join("；")) + '</small>' : '') + '</span></td>' +
+      '<td data-label="操作"><button class="btn small danger" data-act="removeRevenueRow" data-idx="' + i + '">删掉</button></td></tr>';
+  }).join("");
+  box.innerHTML = '<div class="rev-preview"><div class="subhead">识别结果，请核对（共 ' +
+    pendingRevenue.length + ' 条）</div>' +
+    '<table class="stack"><thead><tr><th>商铺</th><th>期间</th><th>营业收入（元）</th><th>每家情况</th><th>操作</th></tr></thead>' +
+    '<tbody>' + rows + '</tbody></table>' +
+    '<div class="shop-ops">' +
+    '<button class="btn primary" data-act="confirmRevenue" type="button" style="flex:none">确认填入' +
+      (pendingRevenueFiles.length ? '并归档原件' : '') + '</button>' +
+    '<button class="btn" data-act="cancelRevenue" type="button">取消</button></div></div>';
+}
+function confirmRevenueImport(){
+  if(!pendingRevenue.length) return;
+  var unassigned = pendingRevenue.filter(function(e){ return !e.contractId; });
+  if(unassigned.length){ toast("还有 " + unassigned.length + " 条没选商铺，请先选择或删掉"); return; }
+  var bad = pendingRevenue.filter(function(e){ return !(e.revenue > 0); });
+  if(bad.length){ toast("营业收入金额要大于 0，请检查"); return; }
+  var lines = [], archiveJobs = [], seenArchive = {};
+  pendingRevenue.forEach(function(e){
+    var c = contracts.filter(function(x){ return x.id === e.contractId; })[0];
+    if(!c) return;
+    lines.push(c.shop + " · " + e.periodLabel + "营业收入 " + money(e.revenue) + "，" +
+      revenueSituationText(c, e.periodKey, e.revenue, e.periodMonths) + "。");
+    c.reports = c.reports || {};
+    var rec = c.reports[e.periodKey] || {};
+    rec.submitted = true;
+    rec.submittedDate = e.submittedDate || rec.submittedDate || iso(today());
+    rec.revenue = String(e.revenue);
+    rec.periodLabel = e.periodLabel;
+    rec.periodMonths = e.periodMonths;
+    rec.source = e.sourceName || "粘贴导入";
+    rec.importedAt = iso(today());
+    c.reports[e.periodKey] = rec;
+    if(e.fileIdx >= 0 && pendingRevenueFiles[e.fileIdx]){
+      var k = e.fileIdx + "|" + c.id;
+      if(!seenArchive[k]){
+        seenArchive[k] = true;
+        archiveJobs.push(storePdf(c.id, pendingRevenueFiles[e.fileIdx], "report"));
+      }
+    }
+  });
+  lastRevenueImport = lines;
+  pendingRevenue = []; pendingRevenueFiles = [];
+  save(); render(); renderRevenuePreview();
+  $("revenueProgress").textContent = "";
+  var summary = $("revenueSummary");
+  if(summary) summary.scrollIntoView({behavior: "smooth", block: "start"});
+  if(archiveJobs.length){
+    Promise.all(archiveJobs).then(function(){
+      toast("营业收入已填入，原件已按商铺归档到本机 ✓");
+      renderShops();
+    }).catch(function(){
+      toast("营业收入已填入，但原件归档失败（浏览器空间可能不足），原件请自己留好");
+    });
+  } else toast("营业收入已填入 ✓");
+}
+$("btnUploadRevenue").addEventListener("click", function(){
+  if(!contracts.length){ toast("还没有商铺合同，先添加一家再上传报表"); return; }
+  revenueTargetShopId = null;
+  $("revenueFileInput").click();
+});
+$("revenueFileInput").addEventListener("change", function(ev){
+  var files = Array.prototype.slice.call(ev.target.files || []);
+  ev.target.value = "";
+  var target = revenueTargetShopId; revenueTargetShopId = null;
+  if(files.length) handleRevenueFiles(files, target);
+});
+$("btnParseRevenuePaste").addEventListener("click", function(){
+  if(!contracts.length){ toast("还没有商铺合同，先添加一家再导入报表"); return; }
+  var text = $("revenuePaste").value.trim();
+  if(!text){ toast("先把表格内容或扫描结果粘贴到文本框"); return; }
+  lastRevenueImport = null;
+  var found = parseRevenueText(text, {
+    defaultPeriod: defaultRevenuePeriod(), defaultShopId: null,
+    sourceName: "粘贴内容", fileIdx: -1
+  });
+  if(found.length){
+    pendingRevenue = found; pendingRevenueFiles = [];
+    $("revenueProgress").textContent = "识别出 " + found.length + " 条，请逐家核对后确认填入。";
+  } else {
+    pendingRevenue = []; pendingRevenueFiles = [];
+    $("revenueProgress").textContent = "没识别出营业收入。请写清商铺名称、月份和金额，如「临街1号铺 2026年11月 营业收入 123456元」，每行一家。";
+  }
+  renderRevenuePreview();
+});
+document.addEventListener("change", function(ev){
+  var assign = ev.target.closest("[data-rev-assign]");
+  var amount = ev.target.closest("[data-rev-amount]");
+  if(assign){
+    var entry = pendingRevenue[+assign.getAttribute("data-rev-assign")];
+    if(entry){
+      entry.contractId = assign.value;
+      var c = contracts.filter(function(x){ return x.id === assign.value; })[0];
+      if(c){
+        var p = periodForShop(c, {key: entry.periodKey, label: entry.periodLabel,
+          months: entry.periodMonths, isQuarter: entry.isQuarter});
+        entry.periodKey = p.key; entry.periodLabel = p.label;
+        entry.periodMonths = p.months; entry.isQuarter = p.isQuarter;
+      }
+      renderRevenuePreview();
+    }
+  } else if(amount){
+    var entry2 = pendingRevenue[+amount.getAttribute("data-rev-amount")];
+    if(entry2){
+      var v = parseAmountCell(amount.value);
+      if(v != null && v > 0) entry2.revenue = v;
+      renderRevenuePreview();
+    }
+  }
+});
+(function(){
+  var d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1);
+  var input = $("revenueMonth");
+  if(input) input.value = d.getFullYear() + "-" + pad2(d.getMonth() + 1);
+})();
 function copyText(text, okMsg){
   if(navigator.clipboard && navigator.clipboard.writeText){
     navigator.clipboard.writeText(text).then(function(){ toast(okMsg); }, function(){ fallbackCopy(text, okMsg); });
@@ -3447,13 +4260,27 @@ function exportExcel(){
     });
     reportPeriods(c).forEach(function(p){
       var pev = percentageEval(c, p.revenue, c.reportCycle === "quarterly" ? 3 : 1, monthlyAt(c, p.periodStart));
+      var rec = (c.reports && c.reports[p.key]) || {};
       reportRows.push([c.shop, p.label, D(iso(p.due)), p.submitted ? "已交" : "待交",
         p.submittedDate ? D(p.submittedDate) : "", p.revenue === "" ? "" : num(p.revenue),
         pev ? (pev.reached ? "达到扣点门槛" : "未达门槛，固定租金") : "",
-        pev && pev.estimate ? pev.estimate : ""]);
+        pev && pev.estimate ? pev.estimate : "", rec.source || ""]);
       if(!p.submitted && daysBetween(t, p.due) <= 90)
         reminderRows.push(["营业收入报表", c.shop, c.tenant, D(iso(p.due)), p.label, "",
           daysBetween(t, p.due) < 0 ? "已逾期未交" : "待交"]);
+    });
+    if(!c.reportCycle){
+      revenueEntriesOf(c).forEach(function(e){
+        var pev2 = percentageEval(c, e.revenue, e.months, monthlyAt(c, parseDate(e.key) || t));
+        reportRows.push([c.shop, e.label, "", e.submitted ? "已交" : "待交",
+          e.submittedDate ? D(e.submittedDate) : "", e.revenue,
+          pev2 ? (pev2.reached ? "达到扣点门槛" : "未达门槛，固定租金") : "",
+          pev2 && pev2.estimate ? pev2.estimate : "", e.source || ""]);
+      });
+    }
+    keyDateEvents(c).forEach(function(e){
+      keyDateRows.push([D(iso(e.date)), c.shop, e.type, e.label, e.amount || "",
+        daysBetween(t, e.date), c.remarks || ""]);
     });
     utilityRecords(c).forEach(function(rec){
       var ur = utilityRows.length + 3;
@@ -3533,7 +4360,7 @@ function exportExcel(){
   summaryRow(overviewRows, "合计", [9, 13, 14, 16, 17], 22);
   summaryRow(reminderRows, "合计", [5], 7);
   summaryRow(reconRows, "汇总", [2, 3, 4, 5, 6, 7, 8], 12);
-  summaryRow(reportRows, "合计", [5, 7], 8);
+  summaryRow(reportRows, "合计", [5, 7], 9);
   summaryRow(utilityRows, "合计", [2, 3, 4, 5, 6], 11);
   summaryRow(depositRows, "合计", [4, 5, 6, 10], 16);
 
@@ -3562,8 +4389,8 @@ function exportExcel(){
        {range: "L3:L" + (reconRows.length + 2), formula: 'OR(NOT(ISERROR(SEARCH("不一致",L3))),NOT(ISERROR(SEARCH("少收",L3))),NOT(ISERROR(SEARCH("未收",L3))))', dxf: 0},
        {range: "L3:L" + (reconRows.length + 2), formula: 'L3="一致"', dxf: 1}]},
     {name: "营业收入报表", title: "营业收入报表记录（" + dateStr + "）",
-     headers: ["商铺","报表期间","提交期限","是否已交","提交日期","营业收入","扣点判断","估算扣点金额"],
-     widths: [16,16,12,10,12,15,20,15], moneyCols: [5,7], dateCols: [2,4], rows: reportRows,
+     headers: ["商铺","报表期间","提交期限","是否已交","提交日期","营业收入","扣点判断","估算扣点金额","来源文件"],
+     widths: [16,16,12,10,12,15,20,15,22], moneyCols: [5,7], dateCols: [2,4], rows: reportRows,
      condFormats: [
        {range: "D3:D" + (reportRows.length + 2), formula: 'D3="待交"', dxf: 0},
        {range: "G3:G" + (reportRows.length + 2), formula: 'NOT(ISERROR(SEARCH("达到",G3)))', dxf: 0}]},
