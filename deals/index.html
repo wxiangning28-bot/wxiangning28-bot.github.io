@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>薅羊毛</title>
+<style>
+  :root{
+    --bg:#f4f4f6; --card:#ffffff; --ink:#1a1a1e; --muted:#6b6b76;
+    --line:#e7e7ec; --accent:#d81e3c; --accent-soft:#fdeef1;
+    --ok:#0a7d4f; --ok-soft:#e6f5ee; --wait:#8a6d1a; --wait-soft:#fdf3d7;
+    --shadow:0 1px 2px rgba(20,20,30,.05),0 8px 24px rgba(20,20,30,.05);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#121215; --card:#1c1c21; --ink:#f2f2f5; --muted:#a3a3ae;
+      --line:#2c2c34; --accent:#ff4d6a; --accent-soft:#33161e;
+      --ok:#3ecf8e; --ok-soft:#123125; --wait:#e8c65a; --wait-soft:#332a10;
+      --shadow:none;
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    line-height:1.55;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  button{font:inherit;cursor:pointer}
+  .wrap{max-width:880px;margin:0 auto;padding:20px 16px 40px}
+
+  /* 头部 */
+  .hero{
+    background:var(--card);border:1px solid var(--line);border-radius:20px;
+    padding:26px 22px 22px;box-shadow:var(--shadow);text-align:center;
+  }
+  .hero .tag{
+    display:inline-block;font-size:12px;font-weight:600;letter-spacing:.08em;
+    color:var(--accent);background:var(--accent-soft);
+    padding:4px 12px;border-radius:999px;margin-bottom:12px;
+  }
+  .hero h1{margin:0;font-size:34px;line-height:1.15;letter-spacing:.01em}
+  .hero h1 .red{color:var(--accent)}
+  .hero p{margin:10px auto 0;color:var(--muted);font-size:15px;max-width:30em}
+  .steps{
+    display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:20px;text-align:left;
+  }
+  .step{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+  .step b{display:flex;align-items:center;gap:7px;font-size:14px}
+  .step b i{
+    font-style:normal;width:20px;height:20px;flex:none;border-radius:50%;
+    background:var(--accent);color:#fff;font-size:12px;font-weight:700;
+    display:inline-flex;align-items:center;justify-content:center;
+  }
+  .step span{display:block;margin-top:5px;font-size:13px;color:var(--muted)}
+  @media (max-width:560px){
+    .hero h1{font-size:28px}
+    .steps{grid-template-columns:1fr;gap:8px}
+    .step{display:flex;align-items:baseline;gap:10px;padding:10px 14px}
+    .step span{margin-top:0}
+  }
+
+  /* 筛选 */
+  .tabs{display:flex;gap:8px;margin:22px 2px 14px;flex-wrap:wrap}
+  .tab{
+    min-height:40px;padding:8px 18px;border-radius:999px;font-size:14px;font-weight:600;
+    border:1px solid var(--line);background:var(--card);color:var(--muted);
+  }
+  .tab[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+
+  /* 平台卡片 */
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media (max-width:640px){.grid{grid-template-columns:1fr}}
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:18px;
+    padding:18px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:12px;
+  }
+  .card[hidden]{display:none}
+  .card-head{display:flex;align-items:center;gap:12px}
+  .logo{
+    width:48px;height:48px;flex:none;border-radius:13px;color:#fff;
+    display:flex;align-items:center;justify-content:center;
+    font-size:19px;font-weight:800;letter-spacing:.02em;
+  }
+  .card-head h2{margin:0;font-size:18px;line-height:1.25}
+  .card-head .via{font-size:12.5px;color:var(--muted)}
+  .pill{
+    margin-left:auto;flex:none;font-size:12px;font-weight:700;
+    padding:4px 10px;border-radius:999px;
+  }
+  .pill.on{color:var(--ok);background:var(--ok-soft)}
+  .pill.off{color:var(--wait);background:var(--wait-soft)}
+  .card p{margin:0;font-size:14px;color:var(--muted);flex:1}
+  .card p b{color:var(--ink);font-weight:600}
+  .go{
+    display:flex;align-items:center;justify-content:center;gap:6px;
+    min-height:48px;border-radius:13px;border:0;text-decoration:none;
+    font-size:15.5px;font-weight:700;color:#fff;background:var(--accent);
+  }
+  .go:active{opacity:.85}
+  .go.disabled{background:var(--bg);color:var(--muted);border:1px dashed var(--line);cursor:default}
+
+  .note{
+    margin:22px 2px 0;font-size:13px;color:var(--muted);text-align:center;line-height:1.7;
+  }
+
+  /* 站长专区 */
+  details.owner{
+    margin-top:26px;background:var(--card);border:1px solid var(--line);
+    border-radius:18px;box-shadow:var(--shadow);overflow:hidden;
+  }
+  details.owner summary{
+    min-height:52px;display:flex;align-items:center;gap:8px;
+    padding:14px 18px;font-weight:700;font-size:15px;cursor:pointer;list-style:none;
+  }
+  details.owner summary::-webkit-details-marker{display:none}
+  details.owner summary .chev{margin-left:auto;color:var(--muted);transition:transform .2s}
+  details.owner[open] summary .chev{transform:rotate(180deg)}
+  .owner-body{padding:0 18px 18px;border-top:1px solid var(--line)}
+  .owner-body h3{margin:18px 0 8px;font-size:14.5px}
+  .owner-body ol,.owner-body ul{margin:0;padding-left:20px;font-size:14px;color:var(--muted)}
+  .owner-body li{margin:6px 0}
+  .owner-body li b{color:var(--ink)}
+  .warn{
+    margin-top:16px;background:var(--wait-soft);color:var(--wait);
+    border-radius:12px;padding:12px 14px;font-size:13.5px;font-weight:600;
+  }
+  .fillstate{margin-top:14px;font-size:13.5px;color:var(--muted)}
+  .fillstate b{color:var(--ink)}
+
+  .toast{
+    position:fixed;left:50%;bottom:calc(28px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    transform:translate(-50%,16px);opacity:0;pointer-events:none;
+    background:var(--ink);color:var(--bg);font-size:14px;font-weight:600;
+    padding:11px 20px;border-radius:999px;transition:opacity .25s,transform .25s;z-index:9;
+    max-width:calc(100vw - 32px);text-align:center;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <span class="tag">下单前 · 先领券</span>
+    <h1>今日<span class="red">薅羊毛</span></h1>
+    <p>淘宝、拼多多、京东、外卖红包都在这儿。下单前先从这里点进去领券，东西还是那个东西，价格能少一点是一点。</p>
+    <div class="steps">
+      <div class="step"><b><i>1</i>选平台</b><span>点下面对应平台的入口</span></div>
+      <div class="step"><b><i>2</i>领券下单</b><span>跳到平台后正常选购付款</span></div>
+      <div class="step"><b><i>3</i>优惠到手</b><span>券和红包在付款时抵扣</span></div>
+    </div>
+  </header>
+
+  <nav class="tabs" aria-label="分类筛选">
+    <button class="tab" data-filter="all" aria-pressed="true">全部</button>
+    <button class="tab" data-filter="shop" aria-pressed="false">购物</button>
+    <button class="tab" data-filter="food" aria-pressed="false">外卖红包</button>
+  </nav>
+
+  <main class="grid" id="grid"></main>
+
+  <p class="note">通过本页入口下单，你正常享优惠，我可能获得平台给的推广佣金，不影响你付的价格。<br>优惠以各平台页面实际显示为准，领完或过期就没有了。</p>
+
+  <details class="owner" id="owner">
+    <summary>站长专区：开通与填链接 <span class="chev">▾</span></summary>
+    <div class="owner-body">
+      <h3>开通顺序（都免费，手机上实名）</h3>
+      <ol>
+        <li><b>淘宝联盟</b>：下载 App，淘宝账号登录、实名、绑支付宝。饿了么红包也在里面的「吃喝玩乐」，不用单独开。佣金次月 21 号前后到支付宝。</li>
+        <li><b>多多进宝</b>：下载 App，手机号注册、实名、绑微信和支付宝。确认收货且没退款后佣金才结算，满 1 元可提现。</li>
+        <li><b>京东联盟</b>：实名京东账号登录官网开通，填身份证和本人收款账户。确认收货后约 30 天结算，个人佣金超 800 元会扣税。</li>
+        <li><b>美团</b>：对个人不友好，暂不支持个人自助提现，先别碰，前面三个跑通再说。</li>
+      </ol>
+      <h3>填链接</h3>
+      <ul>
+        <li>在各联盟里选商品或活动，点「推广」生成你的专属链接（或淘口令）。</li>
+        <li>把链接发给聪明蛋，填进上面对应的平台入口；填好后按钮自动变成可点，状态变「已开通」。</li>
+        <li>全部填好后，再把本页链接发给别人。没填链接的入口点了没有佣金，别提前发。</li>
+      </ul>
+      <p class="fillstate" id="fillstate"></p>
+      <div class="warn">谁让你交开通费、押金、会员费，谁就是骗子。联盟开通全部免费。</div>
+    </div>
+  </details>
+
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+  /* ===== 站长填链接区 =====
+     开通各联盟后，把生成的推广链接填进引号里即可。
+     填 http 开头的链接 → 按钮直接跳转；
+     填淘口令等文字 → 按钮变成「复制口令」。
+     留空 → 显示「待开通」，不可点。 */
+  var LINKS = {
+    taobao:  "",   // 淘宝联盟推广链接
+    pinduoduo: "", // 多多进宝推广链接
+    jd:      "",   // 京东联盟推广链接
+    eleme:   "",   // 饿了么红包（淘宝联盟「吃喝玩乐」里生成）
+    meituan: ""    // 美团（暂不开通，先留空）
+  };
+
+  var PLATFORMS = [
+    { id:"taobao", cat:"shop", name:"淘宝 / 天猫", via:"淘宝联盟", mark:"淘", color:"#ff5000",
+      desc:"买东西前先来领券，<b>隐藏优惠券</b>和淘礼金都在推广链接里，付款时直接抵。",
+      cta:"去淘宝领券" },
+    { id:"pinduoduo", cat:"shop", name:"拼多多", via:"多多进宝", mark:"拼", color:"#e02e24",
+      desc:"百亿补贴、多多果园的活动入口，<b>下单前点一下</b>，有券先领再付。",
+      cta:"去拼多多领券" },
+    { id:"jd", cat:"shop", name:"京东", via:"京东联盟", mark:"京", color:"#d81e3c",
+      desc:"京东自营和品牌旗舰店的<b>优惠券、秒杀活动</b>入口，买大件前先看看。",
+      cta:"去京东领券" },
+    { id:"eleme", cat:"food", name:"饿了么", via:"淘宝联盟 · 吃喝玩乐", mark:"饿", color:"#0097ff",
+      desc:"点外卖前先领<b>红包</b>，每天都能领，领完再下单，餐费直接少几块。",
+      cta:"领饿了么红包" },
+    { id:"meituan", cat:"food", name:"美团外卖", via:"待开通", mark:"美", color:"#c99300",
+      desc:"美团红包入口，<b>开通后更新</b>。先用饿了么的，一样能省。",
+      cta:"领美团红包" }
+  ];
+
+  var grid = document.getElementById("grid");
+  var toast = document.getElementById("toast");
+  var toastTimer = null;
+  function showToast(msg){
+    toast.textContent = msg;
+    toast.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ toast.classList.remove("show"); }, 2400);
+  }
+
+  PLATFORMS.forEach(function(p){
+    var link = (LINKS[p.id] || "").trim();
+    var isUrl = /^https?:\/\//i.test(link);
+    var card = document.createElement("article");
+    card.className = "card";
+    card.dataset.cat = p.cat;
+
+    var head = document.createElement("div");
+    head.className = "card-head";
+    head.innerHTML =
+      '<div class="logo" style="background:' + p.color + '">' + p.mark + '</div>' +
+      '<div><h2>' + p.name + '</h2><div class="via">' + p.via + '</div></div>' +
+      '<span class="pill ' + (link ? "on" : "off") + '">' + (link ? "已开通" : "待开通") + '</span>';
+
+    var desc = document.createElement("p");
+    desc.innerHTML = p.desc;
+    card.appendChild(head);
+    card.appendChild(desc);
+
+    if (isUrl) {
+      var a = document.createElement("a");
+      a.className = "go";
+      a.href = link;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer sponsored";
+      a.textContent = p.cta + " →";
+      card.appendChild(a);
+    } else if (link) {
+      var btn = document.createElement("button");
+      btn.className = "go";
+      btn.type = "button";
+      btn.textContent = "复制口令，去" + p.name.split(" ")[0] + "打开";
+      btn.addEventListener("click", function(){
+        function done(){ showToast("口令已复制，打开" + p.name.split(" ")[0] + "就能领"); }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(link).then(done, function(){ showToast(link); });
+        } else {
+          var ta = document.createElement("textarea");
+          ta.value = link; document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand("copy"); done(); }
+          catch(e){ showToast(link); }
+          document.body.removeChild(ta);
+        }
+      });
+      card.appendChild(btn);
+    } else {
+      var off = document.createElement("button");
+      off.className = "go disabled";
+      off.type = "button";
+      off.textContent = "链接待开通，敬请期待";
+      off.addEventListener("click", function(){
+        showToast(p.name + "入口还没开通，先用其他平台的");
+      });
+      card.appendChild(off);
+    }
+    grid.appendChild(card);
+  });
+
+  /* 分类筛选 */
+  var tabs = document.querySelectorAll(".tab");
+  tabs.forEach(function(tab){
+    tab.addEventListener("click", function(){
+      tabs.forEach(function(t){ t.setAttribute("aria-pressed", t === tab ? "true" : "false"); });
+      var f = tab.dataset.filter;
+      grid.querySelectorAll(".card").forEach(function(card){
+        card.hidden = !(f === "all" || card.dataset.cat === f);
+      });
+    });
+  });
+
+  /* 站长区：填链接进度 */
+  var filled = PLATFORMS.filter(function(p){ return (LINKS[p.id] || "").trim(); });
+  var missing = PLATFORMS.filter(function(p){ return !(LINKS[p.id] || "").trim(); });
+  document.getElementById("fillstate").innerHTML =
+    "当前进度：<b>" + filled.length + " / " + PLATFORMS.length + " 个入口已填链接</b>" +
+    (missing.length
+      ? "，还没填的是：" + missing.map(function(p){ return p.name; }).join("、") + "。"
+      : "，全部填好了，可以把本页发给别人了。");
+</script>
+</body>
+</html>
