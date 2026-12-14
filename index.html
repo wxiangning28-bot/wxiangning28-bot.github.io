@@ -678,7 +678,7 @@ footer{margin-top:36px;letter-spacing:.14em;font-size:12px}
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3m0 0 4.5 4.5M12 3 7.5 7.5M4 20h16"/></svg>
           导入恢复
         </button>
-        <input type="file" id="importFile" accept=".json,application/json" hidden>
+        <input type="file" id="importFile" accept="*/*" hidden>
       </div>
     </div>
     <div class="band-grid">
@@ -755,7 +755,7 @@ footer{margin-top:36px;letter-spacing:.14em;font-size:12px}
       </div>
     </div>
     <input type="file" id="importImgFile" accept="image/*" hidden>
-    <input type="file" id="importTableFile" accept=".xlsx,.xls,.csv,.tsv,.txt" hidden>
+    <input type="file" id="importTableFile" accept=".xlsx,.xls,.csv,.tsv,.txt,.json" hidden>
     <div class="import-actions">
       <button type="button" class="btn" id="pickTableBtn">Excel / CSV</button>
       <button type="button" class="btn" id="pasteTextBtn">粘贴文字</button>
@@ -923,7 +923,7 @@ footer{margin-top:36px;letter-spacing:.14em;font-size:12px}
           <button type="button" class="btn" id="cancelEdit" hidden>取消修改</button>
         </div>
       </form>
-      <p class="save-note">这个账本打开链接就能用，每个人记自己的账。账目只留在当前页面里，关掉页面前请点上方「备份账本」存一份文件，下次用「导入恢复」就能接着记；「导出 Excel」可以发给财务，金额都是数字、带合计。</p>
+      <p class="save-note">这个账本打开链接就能用，每个人记自己的账。账目只留在当前页面里，关掉页面前请点上方「备份账本」存一份文件（iPhone 会弹出保存窗口，选「存储到文件」或发微信），下次用「导入恢复」就能接着记；「导出 Excel」同样会弹出保存窗口，可以直接发给财务。</p>
     </section>
 
 
@@ -2136,18 +2136,47 @@ footer{margin-top:36px;letter-spacing:.14em;font-size:12px}
   function render(){ renderStats(); renderDaily(); renderClients(); renderOverview(); renderTodos(); renderPending(); renderBoard(); renderList(); renderCats2(); renderTrend(); }
 
   /* ---------- export / import / copy ---------- */
-  function download(name,content,type){
-    var blob=new Blob([content],{type:type});
+  // [io-export:start] 导出/备份核心：Excel 本地同步生成，不依赖网络
+  function isIOSLike(){
+    return /iPhone|iPad|iPod/.test(navigator.userAgent||"") ||
+      (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
+  }
+  function anchorDownload(name,blob){
     var a=document.createElement("a");
     a.href=URL.createObjectURL(blob); a.download=name;
     document.body.appendChild(a); a.click();
-    setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },400);
+    setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },4000);
+  }
+  /* 保存文件：iPhone/iPad 必须弹系统分享窗口（存储到文件 / 发微信），
+     普通浏览器下载在 iOS 上经常被吞掉、点了没反应。分享窗口只能在
+     点击的同步流程里打开，所以下面的 Excel 改成本地同步生成，
+     不再等 CDN 加载，点下去立刻生成、立刻弹保存窗口。 */
+  function saveFile(name,content,type){
+    var blob=(typeof Blob!=="undefined"&&content instanceof Blob)
+      ? content : new Blob([content],{type:type});
+    if(isIOSLike()&&navigator.share&&typeof File!=="undefined"){
+      var file=null;
+      try{ file=new File([blob],name,{type:type}); }catch(e){}
+      if(file&&(!navigator.canShare||navigator.canShare({files:[file]}))){
+        navigator.share({files:[file],title:name}).then(function(){
+          toast("已保存："+name);
+        },function(err){
+          if(err&&err.name==="AbortError") toast("已取消保存，文件还没有存下来，再点一次导出就能存");
+          else{ anchorDownload(name,blob); toast("已导出："+name); }
+        });
+        return;
+      }
+    }
+    anchorDownload(name,blob);
+    if(/MicroMessenger/.test(navigator.userAgent||""))
+      toast("已生成 "+name+"；微信里下载容易被拦，没看到文件就点右上角用浏览器打开再导出");
+    else toast("已导出："+name);
   }
   function csvCell(v){
     v=String(v==null?"":v);
     return /[",\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v;
   }
-  function exportCsvList(list,filename){
+  function exportCsvList(list,filename,note){
     if(list.length===0){ toast("这个范围还没有账目可导出"); return; }
     var rows=[["日期","客户","收支","分类","项目/明细说明","金额(元)","收付方式","状态","发票","备注"]];
     list.slice().sort(function(a,b){return a.date<b.date?-1:1;}).forEach(function(e){
@@ -2155,57 +2184,250 @@ footer{margin-top:36px;letter-spacing:.14em;font-size:12px}
         (e.type==="in"?e.amount:-e.amount),e.method,statusText(e),
         e.type==="in"?invoiceText(e):"",e.note]);
     });
-    download(filename,
-      "﻿"+rows.map(function(r){return r.map(csvCell).join(",");}).join("\r\n"),
+    saveFile(filename,
+      "\uFEFF"+rows.map(function(r){return r.map(csvCell).join(",");}).join("\r\n"),
       "text/csv;charset=utf-8");
-    toast("表格已导出，可以用 Excel 打开");
+    if(note) toast(note);
   }
-  /* ---------- 导出 Excel（.xlsx）：金额是数字、带合计公式，财务能直接用 ----------
-     用和传图识别同一个 SheetJS 库，点导出时才加载；加载失败就退回 CSV。 */
-  var XLSX_URLS=["https://registry.npmmirror.com/xlsx/0.18.5/files/dist/xlsx.full.min.js","https://cdn.bootcdn.net/ajax/libs/xlsx/0.18.5/xlsx.full.min.js","https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js","https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"];
+  /* ---------- 自带 Excel(.xlsx) 生成器 ----------
+     标准 OOXML + ZIP(store 不压缩)，金额是数字、带合计公式和缓存值，
+     日期是真日期。生成不联网、不等库加载，文件结构固定，不会损坏。 */
   var XLSX_MIME="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  // SheetJS 只在「导入 Excel 文件」时才需要，导出不再依赖它
+  var XLSX_URLS=["https://registry.npmmirror.com/xlsx/0.18.5/files/dist/xlsx.full.min.js","https://cdn.bootcdn.net/ajax/libs/xlsx/0.18.5/xlsx.full.min.js","https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js","https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"];
   function safeFileName(s){ return String(s||"账目").replace(/[\/:*?"<>|]/g,"-"); }
-  function ensureXlsx(){
-    return loadScriptAny(XLSX_URLS).then(function(){
-      if(typeof XLSX==="undefined") throw new Error("no xlsx");
+  var CRC_TABLE=null;
+  function crc32(bytes){
+    if(!CRC_TABLE){
+      CRC_TABLE=[];
+      for(var n=0;n<256;n++){
+        var c=n;
+        for(var k=0;k<8;k++) c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1);
+        CRC_TABLE[n]=c>>>0;
+      }
+    }
+    var crc=0xFFFFFFFF;
+    for(var i=0;i<bytes.length;i++)
+      crc=CRC_TABLE[(crc^bytes[i])&0xFF]^(crc>>>8);
+    return (crc^0xFFFFFFFF)>>>0;
+  }
+  function zipStore(files){
+    var enc=new TextEncoder(), chunks=[], central=[], offset=0;
+    var now=new Date();
+    var dosTime=((now.getHours()&31)<<11)|((now.getMinutes()&63)<<5)|((now.getSeconds()>>1)&31);
+    var dosDate=(((Math.max(1980,now.getFullYear())-1980)&127)<<9)|(((now.getMonth()+1)&15)<<5)|(now.getDate()&31);
+    function u16(v){ return [v&255,(v>>8)&255]; }
+    function u32(v){ return [v&255,(v>>8)&255,(v>>16)&255,(v>>24)&255]; }
+    files.forEach(function(f){
+      var nameBytes=enc.encode(f.name), crc=crc32(f.data), size=f.data.length;
+      var local=[].concat(u32(0x04034b50),u16(20),u16(0x800),u16(0),u16(dosTime),u16(dosDate),
+        u32(crc),u32(size),u32(size),u16(nameBytes.length),u16(0));
+      chunks.push(new Uint8Array(local),nameBytes,f.data);
+      var cen=[].concat(u32(0x02014b50),u16(20),u16(20),u16(0x800),u16(0),u16(dosTime),u16(dosDate),
+        u32(crc),u32(size),u32(size),u16(nameBytes.length),u16(0),u16(0),u16(0),u16(0),u32(0),u32(offset));
+      central.push(new Uint8Array(cen),nameBytes);
+      offset+=local.length+nameBytes.length+size;
     });
+    var centralSize=central.reduce(function(s,c){return s+c.length;},0);
+    var end=new Uint8Array([].concat(u32(0x06054b50),u16(0),u16(0),
+      u16(files.length),u16(files.length),u32(centralSize),u32(offset),u16(0)));
+    var out=new Uint8Array(offset+centralSize+end.length), pos=0;
+    chunks.concat(central,[end]).forEach(function(c){ out.set(c,pos); pos+=c.length; });
+    return out;
+  }
+  function xmlText(s){
+    return String(s==null?"":s)
+      .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g,"")
+      .replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/g,"")
+      .replace(/(^|[^\uD800-\uDBFF])[\uDC00-\uDFFF]/g,"$1")
+      .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  }
+  function colLetter(n){
+    var s=""; n++;
+    while(n>0){ var m=(n-1)%26; s=String.fromCharCode(65+m)+s; n=Math.floor((n-1)/26); }
+    return s;
+  }
+  function excelSerial(y,m,d){
+    return Math.round((Date.UTC(y,m-1,d)-Date.UTC(1899,11,30))/86400000);
+  }
+  function numStr(v){
+    v=Number(v);
+    if(!isFinite(v)) v=0;
+    return String(Math.round(v*1000000)/1000000);
+  }
+  function money(v){ return Math.round(v*100)/100; }
+  function buildStyles(){
+    var fonts=[{sz:11,b:false},{sz:11,b:true},{sz:14,b:true}];
+    var numFmts={"yyyy-mm-dd":164,"#,##0.00":165};
+    var xfs=[], xfIndex={};
+    function styleId(cell){
+      var font=cell.title?2:(cell.b?1:0);
+      var fill=cell.fill?2:0;
+      var border=cell.border==="bottom"?1:(cell.border==="top"?2:0);
+      var fmt=cell.z||"", align=cell.align||"";
+      var key=font+"|"+fill+"|"+border+"|"+fmt+"|"+align;
+      if(xfIndex[key]!=null) return xfIndex[key];
+      var id=xfs.length; xfIndex[key]=id;
+      xfs.push({font:font,fill:fill,border:border,fmt:fmt,align:align});
+      return id;
+    }
+    function xml(){
+      return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'+
+      '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'+
+      '<numFmts count="2"><numFmt numFmtId="164" formatCode="yyyy-mm-dd"/>'+
+      '<numFmt numFmtId="165" formatCode="#,##0.00"/></numFmts>'+
+      '<fonts count="3">'+fonts.map(function(f){
+        return '<font>'+(f.b?'<b/>':'')+'<sz val="'+f.sz+'"/><name val="微软雅黑"/><family val="2"/></font>';
+      }).join("")+'</fonts>'+
+      '<fills count="3"><fill><patternFill patternType="none"/></fill>'+
+      '<fill><patternFill patternType="gray125"/></fill>'+
+      '<fill><patternFill patternType="solid"><fgColor rgb="FFF3E7EC"/><bgColor rgb="FFF3E7EC"/></patternFill></fill></fills>'+
+      '<borders count="3"><border><left/><right/><top/><bottom/><diagonal/></border>'+
+      '<border><left/><right/><top/><bottom style="thin"><color rgb="FFD8B7C3"/></bottom><diagonal/></border>'+
+      '<border><left/><right/><top style="thin"><color rgb="FFD8B7C3"/></top><bottom/><diagonal/></border></borders>'+
+      '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'+
+      '<cellXfs count="'+xfs.length+'">'+xfs.map(function(x){
+        return '<xf numFmtId="'+(x.fmt?numFmts[x.fmt]:0)+'" fontId="'+x.font+'" fillId="'+x.fill+
+          '" borderId="'+x.border+'" xfId="0"'+
+          (x.fmt?' applyNumberFormat="1"':'')+(x.font?' applyFont="1"':'')+
+          (x.fill?' applyFill="1"':'')+(x.border?' applyBorder="1"':'')+
+          (x.align?' applyAlignment="1"':'')+'>'+
+          (x.align?'<alignment horizontal="'+x.align+'" vertical="center"/>':'')+'</xf>';
+      }).join("")+'</cellXfs>'+
+      '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+    }
+    return {styleId:styleId,xml:xml};
+  }
+  function sheetXml(sheet,styles){
+    var rowsXml=[], maxCol=0;
+    sheet.rows.forEach(function(row,r){
+      var cells=[];
+      (row||[]).forEach(function(cell,c){
+        if(cell==null||cell==="") return;
+        if(c+1>maxCol) maxCol=c+1;
+        var ref=colLetter(c)+(r+1);
+        var obj=(typeof cell==="object"&&!(cell instanceof Date))?cell:{v:cell};
+        if(obj.v instanceof Date&&!obj.z) obj={v:obj.v,z:"yyyy-mm-dd",b:obj.b,border:obj.border};
+        var sid=styles.styleId(obj);
+        var sAttr=sid?' s="'+sid+'"':"";
+        if(obj.f){
+          cells.push('<c r="'+ref+'"'+sAttr+'><f>'+xmlText(obj.f)+'</f><v>'+numStr(obj.v)+'</v></c>');
+        }else if(obj.v instanceof Date){
+          cells.push('<c r="'+ref+'"'+sAttr+'><v>'+
+            excelSerial(obj.v.getFullYear(),obj.v.getMonth()+1,obj.v.getDate())+'</v></c>');
+        }else if(typeof obj.v==="number"){
+          cells.push('<c r="'+ref+'"'+sAttr+'><v>'+numStr(obj.v)+'</v></c>');
+        }else{
+          cells.push('<c r="'+ref+'"'+sAttr+' t="inlineStr"><is><t xml:space="preserve">'+
+            xmlText(obj.v)+'</t></is></c>');
+        }
+      });
+      var ht=sheet.rowHeights&&sheet.rowHeights[r];
+      rowsXml.push('<row r="'+(r+1)+'"'+(ht?' ht="'+ht+'" customHeight="1"':"")+'>'+cells.join("")+'</row>');
+    });
+    var dim="A1:"+colLetter(Math.max(0,maxCol-1))+Math.max(1,sheet.rows.length);
+    var s='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'+
+      '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '+
+      'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'+
+      '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>'+
+      '<dimension ref="'+dim+'"/>';
+    if(sheet.freeze){
+      s+='<sheetViews><sheetView workbookViewId="0">'+
+        '<pane ySplit="'+sheet.freeze+'" topLeftCell="A'+(sheet.freeze+1)+'" activePane="bottomLeft" state="frozen"/>'+
+        '<selection pane="bottomLeft" activeCell="A'+(sheet.freeze+1)+'" sqref="A'+(sheet.freeze+1)+'"/>'+
+        '</sheetView></sheetViews>';
+    }else{
+      s+='<sheetViews><sheetView workbookViewId="0"/></sheetViews>';
+    }
+    s+='<sheetFormatPr defaultRowHeight="15"/>';
+    if(sheet.cols&&sheet.cols.length){
+      s+='<cols>'+sheet.cols.map(function(w,i){
+        return '<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>';
+      }).join("")+'</cols>';
+    }
+    s+='<sheetData>'+rowsXml.join("")+'</sheetData>';
+    if(sheet.autofilter) s+='<autoFilter ref="'+sheet.autofilter+'"/>';
+    if(sheet.merges&&sheet.merges.length){
+      s+='<mergeCells count="'+sheet.merges.length+'">'+sheet.merges.map(function(m){
+        return '<mergeCell ref="'+colLetter(m[1])+(m[0]+1)+':'+colLetter(m[3])+(m[2]+1)+'"/>';
+      }).join("")+'</mergeCells>';
+    }
+    s+='<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>'+
+      '<pageSetup paperSize="9" orientation="'+(sheet.landscape?"landscape":"portrait")+
+      '" fitToWidth="1" fitToHeight="0"/></worksheet>';
+    return s;
+  }
+  function buildXlsx(sheets){
+    var styles=buildStyles(); styles.styleId({});
+    var enc=new TextEncoder();
+    var sheetXmls=sheets.map(function(sh){ return sheetXml(sh,styles); });
+    var contentTypes='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'+
+      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'+
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'+
+      '<Default Extension="xml" ContentType="application/xml"/>'+
+      '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'+
+      '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+
+      sheets.map(function(sh,i){
+        return '<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>';
+      }).join("")+'</Types>';
+    var rels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'+
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
+    var workbook='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'+
+      '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '+
+      'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'+
+      '<bookViews><workbookView xWindow="0" yWindow="0" windowWidth="16000" windowHeight="9000"/></bookViews>'+
+      '<sheets>'+sheets.map(function(sh,i){
+        var name=String(sh.name||("Sheet"+(i+1))).replace(/[\[\]:*?\/\\]/g," ").slice(0,31);
+        return '<sheet name="'+xmlText(name).replace(/"/g,"&quot;")+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>';
+      }).join("")+'</sheets>'+
+      '<calcPr calcId="124519" fullCalcOnLoad="1"/></workbook>';
+    var workbookRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'+
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+
+      sheets.map(function(sh,i){
+        return '<Relationship Id="rId'+(i+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>';
+      }).join("")+
+      '<Relationship Id="rId'+(sheets.length+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
+    var files=[
+      {name:"[Content_Types].xml",data:enc.encode(contentTypes)},
+      {name:"_rels/.rels",data:enc.encode(rels)},
+      {name:"xl/workbook.xml",data:enc.encode(workbook)},
+      {name:"xl/_rels/workbook.xml.rels",data:enc.encode(workbookRels)},
+      {name:"xl/styles.xml",data:enc.encode(styles.xml())}
+    ];
+    sheetXmls.forEach(function(x,i){
+      files.push({name:"xl/worksheets/sheet"+(i+1)+".xml",data:enc.encode(x)});
+    });
+    return zipStore(files);
   }
   function xlsxDate(dateStr){
     var p=dateStr.split("-");
     return new Date(+p[0],+p[1]-1,+p[2]);
   }
-  function setColFormats(ws,col,fromRow,toRow,fmtStr){
-    for(var r=fromRow;r<=toRow;r++){
-      var cell=ws[col+r];
-      if(cell) cell.z=fmtStr;
-    }
+  function headerRow(labels){
+    return labels.map(function(t){ return {v:t,b:true,fill:true,border:"bottom"}; });
   }
   function buildDetailSheet(list){
     var sorted=list.slice().sort(function(a,b){
       return a.date<b.date?-1:(a.date>b.date?1:a.created-b.created); });
-    var rows=[["日期","客户","收支","分类","项目/明细说明","金额(元)","收付方式","状态","发票","备注"]];
+    var rows=[headerRow(["日期","客户","收支","分类","项目/明细说明","金额(元)","收付方式","状态","发票","备注"])];
     var inc=0,exp=0;
     sorted.forEach(function(e){
       if(e.type==="in")inc+=e.amount;else exp+=e.amount;
       rows.push([xlsxDate(e.date),entryClientName(e),e.type==="in"?"收入":"支出",e.category,e.party,
-        (e.type==="in"?e.amount:-e.amount),e.method,statusText(e),
+        {v:money(e.type==="in"?e.amount:-e.amount),z:"#,##0.00"},e.method,statusText(e),
         e.type==="in"?invoiceText(e):"",e.note]);
     });
     var last=sorted.length+1; // 明细最后一行（从 1 起）
     rows.push([]);
-    rows.push(["","","","","收入合计",inc]);
-    rows.push(["","","","","支出合计",exp]);
-    rows.push(["","","","","利润（收入−支出）",inc-exp]);
-    var ws=XLSX.utils.aoa_to_sheet(rows);
-    var incRow=last+2, expRow=last+3, balRow=last+4;
-    ws["F"+incRow]={t:"n",v:inc,f:'SUMIF(C2:C'+last+',"收入",F2:F'+last+')'};
-    ws["F"+expRow]={t:"n",v:exp,f:'-SUMIF(C2:C'+last+',"支出",F2:F'+last+')'};
-    ws["F"+balRow]={t:"n",v:inc-exp,f:"F"+incRow+"-F"+expRow};
-    setColFormats(ws,"A",2,last,"yyyy-mm-dd");
-    setColFormats(ws,"F",2,balRow,"#,##0.00");
-    ws["!cols"]=[{wch:12},{wch:16},{wch:8},{wch:14},{wch:30},{wch:14},{wch:12},{wch:16},{wch:12},{wch:24}];
-    ws["!autofilter"]={ref:"A1:J"+last};
-    return ws;
+    rows.push(["","","","",{v:"收入合计",b:true,border:"top"},
+      {v:money(inc),f:'SUMIF(C2:C'+last+',"收入",F2:F'+last+')',z:"#,##0.00",b:true,border:"top"}]);
+    rows.push(["","","","",{v:"支出合计",b:true},
+      {v:money(exp),f:'-SUMIF(C2:C'+last+',"支出",F2:F'+last+')',z:"#,##0.00",b:true}]);
+    rows.push(["","","","",{v:"利润（收入−支出）",b:true},
+      {v:money(inc-exp),f:"F"+(last+2)+"-F"+(last+3),z:"#,##0.00",b:true}]);
+    return {name:"账目明细",rows:rows,cols:[12,16,8,14,30,14,12,16,12,24],
+      autofilter:"A1:J"+last,freeze:1,landscape:true};
   }
   function buildClientSummarySheet(list){
     var byName={}, order=[];
@@ -2221,41 +2443,36 @@ footer{margin-top:36px;letter-spacing:.14em;font-size:12px}
     });
     var groups=order.map(function(n){return byName[n];})
       .sort(function(a,b){return (b.inc-b.cost)-(a.inc-a.cost);});
-    var rows=[["客户","收入(元)","成本(元)","利润(元)","待收款(元)","未开发票(元)","笔数"]];
+    var rows=[headerRow(["客户","收入(元)","成本(元)","利润(元)","待收款(元)","未开发票(元)","笔数"])];
     var t={inc:0,cost:0,pending:0,uninvoiced:0,n:0};
     groups.forEach(function(g){
       t.inc+=g.inc;t.cost+=g.cost;t.pending+=g.pending;t.uninvoiced+=g.uninvoiced;t.n+=g.n;
-      rows.push([g.name,g.inc,g.cost,g.inc-g.cost,g.pending,g.uninvoiced,g.n]);
+      rows.push([g.name,
+        {v:money(g.inc),z:"#,##0.00"},{v:money(g.cost),z:"#,##0.00"},
+        {v:money(g.inc-g.cost),z:"#,##0.00"},{v:money(g.pending),z:"#,##0.00"},
+        {v:money(g.uninvoiced),z:"#,##0.00"},g.n]);
     });
-    rows.push(["合计",t.inc,t.cost,t.inc-t.cost,t.pending,t.uninvoiced,t.n]);
-    var ws=XLSX.utils.aoa_to_sheet(rows);
     var last=groups.length+1, totRow=last+1;
-    ["B","C","D","E","F"].forEach(function(col){
-      setColFormats(ws,col,2,totRow,"#,##0.00");
-      var v=ws[col+totRow]?ws[col+totRow].v:0;
-      ws[col+totRow]={t:"n",v:v,f:"SUM("+col+"2:"+col+last+")",z:"#,##0.00"};
+    var totVals=[t.inc,t.cost,t.inc-t.cost,t.pending,t.uninvoiced];
+    var totRowCells=[{v:"合计",b:true,border:"top"}];
+    ["B","C","D","E","F"].forEach(function(col,i){
+      totRowCells.push({v:money(totVals[i]),f:"SUM("+col+"2:"+col+last+")",
+        z:"#,##0.00",b:true,border:"top"});
     });
-    ws["!cols"]=[{wch:18},{wch:14},{wch:14},{wch:14},{wch:14},{wch:14},{wch:8}];
-    return ws;
-  }
-  function downloadWorkbook(wb,baseName){
-    var buf=XLSX.write(wb,{bookType:"xlsx",type:"array"});
-    download(baseName+".xlsx",buf,XLSX_MIME);
+    totRowCells.push({v:t.n,f:"SUM(G2:G"+last+")",b:true,border:"top"});
+    rows.push(totRowCells);
+    return {name:"客户汇总",rows:rows,cols:[18,14,14,14,14,14,8],freeze:1,landscape:false};
   }
   function exportExcelList(list,baseName,opts){
     opts=opts||{};
     if(list.length===0){ toast("这个范围还没有账目可导出"); return; }
-    toast("正在生成 Excel…");
-    ensureXlsx().then(function(){
-      var wb=XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb,buildDetailSheet(list),"账目明细");
-      if(opts.clientSummary) XLSX.utils.book_append_sheet(wb,buildClientSummarySheet(list),"客户汇总");
-      downloadWorkbook(wb,baseName);
-      toast("Excel 已导出："+baseName+".xlsx");
-    }).catch(function(){
-      exportCsvList(list,baseName+".csv");
-      toast("Excel 没能生成，已先导出 CSV 表格，Excel 也能打开");
-    });
+    try{
+      var sheets=[buildDetailSheet(list)];
+      if(opts.clientSummary) sheets.push(buildClientSummarySheet(list));
+      saveFile(baseName+".xlsx",buildXlsx(sheets),XLSX_MIME);
+    }catch(err){
+      exportCsvList(list,baseName+".csv","Excel 没能生成，已先导出 CSV 表格，Excel 也能打开");
+    }
   }
   function exportStatementExcel(c){
     var d=statementData(c);
@@ -2264,42 +2481,42 @@ footer{margin-top:36px;letter-spacing:.14em;font-size:12px}
       return;
     }
     var baseName=safeFileName(c.name)+"-"+viewYear+"年"+(viewMonth+1)+"月对账单";
-    toast("正在生成 Excel…");
-    ensureXlsx().then(function(){
-      var rows=[["仟禧广告 · "+c.name+" · "+viewYear+"年"+(viewMonth+1)+"月对账单"],
+    try{
+      var rows=[[{v:"仟禧广告 · "+c.name+" · "+viewYear+"年"+(viewMonth+1)+"月对账单",title:true}],
         ["生成日期",xlsxDate(todayStr())],[],
-        ["日期","项目/明细","分类","金额(元)","发票","收款状态"]];
+        headerRow(["日期","项目/明细","分类","金额(元)","发票","收款状态"])];
       d.list.forEach(function(e){
-        rows.push([xlsxDate(e.date),e.party||e.category,e.category,e.amount,
+        rows.push([xlsxDate(e.date),e.party||e.category,e.category,
+          {v:money(e.amount),z:"#,##0.00"},
           invoiceText(e),e.status==="pending"?"待收款":"已收款"]);
       });
       var last=4+d.list.length; // 明细最后一行（从 1 起）
       rows.push([]);
-      rows.push(["","","本月合计",d.total]);
-      rows.push(["","","已收款",d.settled]);
-      rows.push(["","","待收款",d.pending]);
-      if(d.uninvoiced)rows.push(["","","未开发票",d.uninvoiced]);
+      var totRow=last+2;
+      rows.push(["","",{v:"本月合计",b:true,border:"top"},
+        {v:money(d.total),f:"SUM(D5:D"+last+")",z:"#,##0.00",b:true,border:"top"}]);
+      rows.push(["","","已收款",
+        {v:money(d.settled),f:'SUMIF(F5:F'+last+',"已收款",D5:D'+last+')',z:"#,##0.00"}]);
+      var pendRow=rows.length+1;
+      rows.push(["","","待收款",
+        {v:money(d.pending),f:'SUMIF(F5:F'+last+',"待收款",D5:D'+last+')',z:"#,##0.00"}]);
+      if(d.uninvoiced)rows.push(["","","未开发票",
+        {v:money(d.uninvoiced),f:'SUMIF(E5:E'+last+',"未开发票",D5:D'+last+')',z:"#,##0.00"}]);
       if(d.priorN){
-        rows.push(["","","往月未结清（"+d.priorN+" 笔）",d.priorTotal]);
-        rows.push(["","","合计待收款",d.pending+d.priorTotal]);
+        var priorRow=rows.length+1;
+        rows.push(["","","往月未结清（"+d.priorN+" 笔）",{v:money(d.priorTotal),z:"#,##0.00"}]);
+        rows.push(["","",{v:"合计待收款",b:true},
+          {v:money(d.pending+d.priorTotal),f:"D"+pendRow+"+D"+priorRow,z:"#,##0.00",b:true}]);
       }
       rows.push([]);
       rows.push(["请核对以上明细，如有疑问随时联系。谢谢！"]);
-      var ws=XLSX.utils.aoa_to_sheet(rows);
-      var totRow=last+2;
-      ws["D"+totRow]={t:"n",v:d.total,f:"SUM(D5:D"+last+")",z:"#,##0.00"};
-      setColFormats(ws,"A",5,last,"yyyy-mm-dd");
-      setColFormats(ws,"D",5,rows.length,"#,##0.00");
-      if(ws["B2"])ws["B2"].z="yyyy-mm-dd";
-      ws["!cols"]=[{wch:12},{wch:34},{wch:14},{wch:14},{wch:12},{wch:12}];
-      ws["!merges"]=[{s:{r:0,c:0},e:{r:0,c:5}},{s:{r:rows.length-1,c:0},e:{r:rows.length-1,c:5}}];
-      var wb=XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb,ws,"对账单");
-      downloadWorkbook(wb,baseName);
-      toast("对账单 Excel 已导出："+baseName+".xlsx");
-    }).catch(function(){
+      var sheet={name:"对账单",rows:rows,cols:[12,34,14,14,12,12],freeze:4,landscape:false,
+        rowHeights:{0:26},
+        merges:[[0,0,0,5],[rows.length-1,0,rows.length-1,5]]};
+      saveFile(baseName+".xlsx",buildXlsx([sheet]),XLSX_MIME);
+    }catch(err){
       copyText(statementText(c,d),"Excel 没能生成，对账单已复制，可以粘贴发给客户");
-    });
+    }
   }
   $("exportExcel").addEventListener("click",function(){
     var sel=selectedClientId?clientById(selectedClientId):null;
@@ -2312,81 +2529,226 @@ footer{margin-top:36px;letter-spacing:.14em;font-size:12px}
   });
   $("backupBtn").addEventListener("click",function(){
     if(entries.length===0&&clients.length===0&&todos.length===0){ toast("还没有客户、账目或待办可备份"); return; }
-    download("仟禧广告账本备份-"+todayStr()+".json",
+    saveFile("仟禧广告账本备份-"+todayStr()+".json",
       JSON.stringify({app:"仟禧广告客户记账本",version:2,exportedAt:new Date().toISOString(),clients:clients,entries:entries,todos:todos},null,2),
       "application/json");
-    toast("备份文件已保存好");
   });
+
+  /* ---------- 导入恢复：备份文件尽量都能认 ----------
+     容忍 BOM、GBK 编码、字段别名、日期写法不同；选错入口也没关系，
+     不是备份就按表格文字识别，表格入口选到备份就直接恢复。 */
+  function readFileText(file){
+    function decode(buf){
+      var bytes=new Uint8Array(buf);
+      if(bytes.length>=3&&bytes[0]===0xEF&&bytes[1]===0xBB&&bytes[2]===0xBF)
+        bytes=bytes.subarray(3);
+      try{ return new TextDecoder("utf-8",{fatal:true}).decode(bytes); }
+      catch(e){
+        try{ return new TextDecoder("gb18030").decode(bytes); }
+        catch(e2){ return new TextDecoder("utf-8").decode(bytes); }
+      }
+    }
+    if(file.arrayBuffer) return file.arrayBuffer().then(decode);
+    return new Promise(function(resolve,reject){
+      var reader=new FileReader();
+      reader.onload=function(){ try{ resolve(decode(reader.result)); }catch(e){ reject(e); } };
+      reader.onerror=function(){ reject(new Error("read")); };
+      reader.readAsArrayBuffer(file);
+    });
+  }
+  function pickField(obj,keys){
+    for(var i=0;i<keys.length;i++)
+      if(obj&&obj[keys[i]]!=null&&obj[keys[i]]!=="") return obj[keys[i]];
+    return null;
+  }
+  function normalizeDateStr(v){
+    if(v==null) return null;
+    if(v instanceof Date&&isFinite(v))
+      return v.getFullYear()+"-"+pad(v.getMonth()+1)+"-"+pad(v.getDate());
+    if(typeof v==="number"&&isFinite(v)){
+      var ms=v>1e11?v:(v>1e8?v*1000:null);
+      if(ms){ var d=new Date(ms); return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()); }
+      if(v>20000&&v<80000){ // Excel 日期序列号
+        var d2=new Date(Date.UTC(1899,11,30)+Math.round(v)*86400000);
+        return d2.getUTCFullYear()+"-"+pad(d2.getUTCMonth()+1)+"-"+pad(d2.getUTCDate());
+      }
+      return null;
+    }
+    var s=normalizeFullWidth(v).trim();
+    var m=s.match(/(\d{4})[年\-\/.](\d{1,2})[月\-\/.](\d{1,2})日?/)||
+          s.match(/^(\d{4})(\d{2})(\d{2})$/);
+    if(!m) return null;
+    var y=+m[1],mo=+m[2],da=+m[3];
+    if(mo<1||mo>12||da<1||da>31) return null;
+    var chk=new Date(y,mo-1,da);
+    if(chk.getFullYear()!==y||chk.getMonth()!==mo-1||chk.getDate()!==da) return null;
+    return y+"-"+pad(mo)+"-"+pad(da);
+  }
+  function backupSets(data){
+    if(Array.isArray(data)) return {clients:[],entries:data,todos:[]};
+    if(!data||typeof data!=="object") return null;
+    var inner=(data.data&&typeof data.data==="object"&&!Array.isArray(data.data))?data.data:data;
+    var sets={
+      clients:pickField(inner,["clients","customers","客户","客户列表"]),
+      entries:pickField(inner,["entries","records","list","账目","账目明细","流水"]),
+      todos:pickField(inner,["todos","tasks","待办","待办事项"])
+    };
+    if(!Array.isArray(sets.clients)&&!Array.isArray(sets.entries)&&!Array.isArray(sets.todos))
+      return null;
+    return {clients:Array.isArray(sets.clients)?sets.clients:[],
+            entries:Array.isArray(sets.entries)?sets.entries:[],
+            todos:Array.isArray(sets.todos)?sets.todos:[]};
+  }
+  function restoreBackup(data){
+    var sets=backupSets(data);
+    if(!sets) return false;
+    var idMap={}, addedC=0;
+    sets.clients.forEach(function(c){
+      if(!c||typeof c!=="object") return;
+      var name=String(pickField(c,["name","客户","客户名称","名称"])||"").trim().slice(0,30);
+      if(!name) return;
+      var rawId=(typeof c.id==="string"&&/^[A-Za-z0-9_-]{1,64}$/.test(c.id))?c.id:null;
+      var exist=null;
+      clients.forEach(function(x){
+        if((rawId&&x.id===rawId)||x.name.toLowerCase()===name.toLowerCase()) exist=x;
+      });
+      if(exist){ if(rawId) idMap[rawId]=exist.id; return; }
+      var nc={id:rawId||uid(),name:name,created:+c.created||Date.now(),
+        contact:String(pickField(c,["contact","联系方式","电话"])||"").slice(0,60),
+        note:String(pickField(c,["note","备注"])||"").slice(0,120),
+        stage:STAGES.indexOf(c.stage)>-1?c.stage:"洽谈中"};
+      clients.push(nc); addedC++;
+      if(rawId) idMap[rawId]=nc.id;
+    });
+    function clientIdFor(e){
+      var cid=pickField(e,["clientId","client_id"]);
+      if(typeof cid==="string"&&idMap[cid]) return idMap[cid];
+      if(typeof cid==="string"&&clientById(cid)) return cid;
+      var cname=String(pickField(e,["clientName","client","客户","客户名称"])||"").trim().slice(0,30);
+      if(!cname||cname==="公司日常") return null;
+      var found=null;
+      clients.forEach(function(x){ if(x.name.toLowerCase()===cname.toLowerCase()) found=x; });
+      if(found) return found.id;
+      var nc={id:uid(),name:cname,contact:"",note:"",stage:"洽谈中",created:Date.now()};
+      clients.push(nc); addedC++;
+      return nc.id;
+    }
+    var seen={}, fingerprints={};
+    entries.forEach(function(e){
+      seen[e.id]=1;
+      fingerprints[e.date+"|"+e.type+"|"+e.amount+"|"+entryClientName(e)+"|"+e.party+"|"+e.category]=1;
+    });
+    var added=0, latestDate=null;
+    sets.entries.forEach(function(e){
+      if(!e||typeof e!=="object") return;
+      var amtRaw=parseAmountCell(pickField(e,["amount","money","value","金额"]));
+      var date=normalizeDateStr(pickField(e,["date","日期","time","时间"]));
+      if(amtRaw==null||amtRaw===0||!date) return;
+      var typeRaw=String(pickField(e,["type","收支","类型"])||"").toLowerCase();
+      var type;
+      if(/^(in|income)$/.test(typeRaw)||/收入|收款|回款/.test(typeRaw)) type="in";
+      else if(/^(out|expense)$/.test(typeRaw)||/支出|成本|付款/.test(typeRaw)) type="out";
+      else type=amtRaw<0?"out":"in";
+      var statusRaw=String(pickField(e,["status","状态","收款状态"])||"");
+      var invRaw=pickField(e,["invoice","发票","发票状态"]);
+      var invoice="";
+      if(type==="in"){
+        invoice=(invRaw==="issued"||invRaw==="na"||invRaw==="not")?invRaw
+          :(detectInvoiceCell(invRaw)||"not");
+      }
+      var clean={
+        id:(typeof e.id==="string"&&/^[A-Za-z0-9_-]{1,64}$/.test(e.id))?e.id:null,
+        type:type,amount:money(Math.abs(amtRaw)),
+        category:String(pickField(e,["category","分类","类别"])||(type==="in"?"客户回款":"其他支出")).slice(0,30),
+        party:String(pickField(e,["party","项目","明细","说明","name"])||"").slice(0,60),
+        date:date,
+        method:String(pickField(e,["method","方式","收付方式"])||"其他").slice(0,20),
+        status:/pending|待收|待付|未收|未付|未结/.test(statusRaw)?"pending":"settled",
+        note:String(pickField(e,["note","备注"])||"").slice(0,200),
+        clientId:clientIdFor(e),invoice:invoice,
+        created:+e.created||Date.now()
+      };
+      if(!latestDate||date>latestDate) latestDate=date;
+      if(clean.id&&seen[clean.id]) return;
+      if(!clean.id){
+        var fp=clean.date+"|"+clean.type+"|"+clean.amount+"|"+
+          (clean.clientId?(clientById(clean.clientId)||{}).name:"公司日常")+"|"+clean.party+"|"+clean.category;
+        if(fingerprints[fp]) return;
+        fingerprints[fp]=1;
+        clean.id=uid();
+      }
+      seen[clean.id]=1;
+      entries.push(clean); added++;
+    });
+    var seenT={}; todos.forEach(function(t){ seenT[t.id]=1; });
+    var addedT=0;
+    sets.todos.forEach(function(t){
+      if(!t||typeof t!=="object") return;
+      var title=String(pickField(t,["title","事项","内容"])||"").trim().slice(0,80);
+      var date=normalizeDateStr(pickField(t,["date","日期","截止日期"]));
+      if(!title||!date) return;
+      var tid=(typeof t.id==="string"&&/^[A-Za-z0-9_-]{1,64}$/.test(t.id))?t.id:uid();
+      if(seenT[tid]) return;
+      var tcid=pickField(t,["clientId"]);
+      todos.push({id:tid,title:title,date:date,
+        clientId:(typeof tcid==="string"&&(idMap[tcid]||clientById(tcid)))?(idMap[tcid]||tcid):null,
+        done:!!t.done,created:+t.created||Date.now()});
+      seenT[tid]=1; addedT++;
+    });
+    if(added===0&&addedC===0&&addedT===0){
+      toast(sets.entries.length||sets.clients.length||sets.todos.length
+        ? "这些内容已经在账本里了，没有重复导入"
+        : "这个备份文件里没有客户、账目或待办");
+    }else{
+      toast("已恢复 "+addedC+" 家客户、"+added+" 笔账、"+addedT+" 件待办");
+    }
+    if(latestDate){
+      var p=latestDate.split("-");
+      viewYear=+p[0]; viewMonth=+p[1]-1; viewDay=+p[2];
+      selectedClientId=null;
+    }
+    render();
+    return true;
+  }
+  function tryRestoreBackupText(text){
+    var t=String(text||"").replace(/^\uFEFF/,"").trim();
+    if(!t) return false;
+    if(t.charAt(0)!=="{"&&t.charAt(0)!=="["){
+      var starts=[t.indexOf("{"),t.indexOf("[")].filter(function(x){return x>=0;});
+      if(!starts.length) return false;
+      t=t.slice(Math.min.apply(null,starts));
+    }
+    var data=null;
+    try{ data=JSON.parse(t); }
+    catch(e){
+      var end=Math.max(t.lastIndexOf("}"),t.lastIndexOf("]"));
+      if(end<0) return false;
+      try{ data=JSON.parse(t.slice(0,end+1)); }catch(e2){ return false; }
+    }
+    return restoreBackup(data);
+  }
   $("importBtn").addEventListener("click",function(){ $("importFile").click(); });
   $("importFile").addEventListener("change",function(){
     var f=this.files&&this.files[0]; this.value="";
-    if(!f)return;
-    var reader=new FileReader();
-    reader.onload=function(){
-      try{
-        var data=JSON.parse(reader.result);
-        var list=Array.isArray(data)?data:data.entries;
-        if(!Array.isArray(list))throw new Error("bad");
-        var importedClients=[];
-        if(Array.isArray(data.clients)){
-          data.clients.forEach(function(c){
-            if(!c||typeof c.name!=="string"||!c.name.trim())return;
-            importedClients.push({
-              id:(typeof c.id==="string"&&/^[A-Za-z0-9_-]{1,64}$/.test(c.id))?c.id:uid(),
-              name:c.name.trim().slice(0,30), created:+c.created||Date.now(),
-              contact:String(c.contact||"").slice(0,60),
-              note:String(c.note||"").slice(0,120),
-              stage:STAGES.indexOf(c.stage)>-1?c.stage:"洽谈中" 
-            });
-          });
-        }
-        var knownClientIds={};
-        clients.concat(importedClients).forEach(function(c){knownClientIds[c.id]=1;});
-        var clean=[];
-        list.forEach(function(e){
-          if(!e||(e.type!=="in"&&e.type!=="out"))return;
-          var amt=parseFloat(e.amount);
-          if(!amt||amt<=0||!/^\d{4}-\d{2}-\d{2}$/.test(e.date||""))return;
-          clean.push({
-            id:(typeof e.id==="string"&&/^[A-Za-z0-9_-]{1,64}$/.test(e.id))?e.id:uid(), type:e.type,
-            amount:Math.round(amt*100)/100,
-            category:String(e.category||"其他").slice(0,30),
-            party:String(e.party||"").slice(0,60), date:e.date,
-            method:String(e.method||"其他").slice(0,20),
-            status:e.status==="pending"?"pending":"settled",
-            note:String(e.note||"").slice(0,200),
-            clientId:(typeof e.clientId==="string"&&knownClientIds[e.clientId])?e.clientId:null,
-            invoice:e.type==="in"?((e.invoice==="issued"||e.invoice==="na")?e.invoice:"not"):"",
-            created:+e.created||Date.now()
-          });
-        });
-        if(clean.length===0&&importedClients.length===0&&!(Array.isArray(data.todos)&&data.todos.length)){ toast("这个文件里没有可恢复的客户、账目或待办"); return; }
-        var seenC={}; clients.forEach(function(c){seenC[c.id]=1;});
-        var addedC=0;
-        importedClients.forEach(function(c){ if(!seenC[c.id]){clients.push(c);addedC++;} });
-        var seen={}; entries.forEach(function(e){seen[e.id]=1;});
-        var added=0;
-        clean.forEach(function(e){ if(!seen[e.id]){entries.push(e);added++;} });
-        var addedT=0;
-        if(Array.isArray(data.todos)){
-          var seenT={}; todos.forEach(function(t){seenT[t.id]=1;});
-          data.todos.forEach(function(t){
-            if(!t||typeof t.title!=="string"||!t.title.trim())return;
-            if(!/^\d{4}-\d{2}-\d{2}$/.test(t.date||""))return;
-            var tid=(typeof t.id==="string"&&/^[A-Za-z0-9_-]{1,64}$/.test(t.id))?t.id:uid();
-            if(seenT[tid])return;
-            todos.push({id:tid,title:t.title.trim().slice(0,80),date:t.date,
-              clientId:(typeof t.clientId==="string"&&knownClientIds[t.clientId])?t.clientId:null,
-              done:!!t.done,created:+t.created||Date.now()});
-            addedT++;
-          });
-        }
-        toast((added||addedC||addedT)?("已恢复 "+addedC+" 家客户、"+added+" 笔账、"+addedT+" 件待办"):"这些内容已经在账本里了");
-        render();
-      }catch(err){ toast("导入失败，请选择之前备份的账本文件"); }
-    };
-    reader.readAsText(f);
+    if(!f) return;
+    readFileText(f).then(function(text){
+      if(tryRestoreBackupText(text)) return;
+      // 不是备份文件：按客户表格文字识别，别让用户白选一次
+      var parsed=parseCsvText(text);
+      if(parsed.rows.length){
+        openImport(true);
+        $("ocrText").value=text; $("ocrTextWrap").hidden=false;
+        showImportResult(parsed,"导入的文件");
+        toast("这个文件不是账本备份，已按表格识别，请核对后确认导入");
+      }else{
+        toast("没认出这个文件：请选择之前「备份账本」导出的文件，或客户收入成本表格");
+      }
+    }).catch(function(){
+      toast("这个文件读不出来，换一个备份文件试试");
+    });
   });
+  // [io-export:end]
+
   $("copySummary").addEventListener("click",function(){
     var list=monthEntries(),inc=0,exp=0,pendIn=0,pendOut=0,uninvoiced=0;
     list.forEach(function(e){
@@ -2460,57 +2822,109 @@ footer{margin-top:36px;letter-spacing:.14em;font-size:12px}
     box.innerHTML=html+(progress!=null
       ? '<div class="ocr-bar"><i style="width:'+Math.round(progress*100)+'%"></i></div>' : "");
   }
+  // [io-parse:start] 表格/文字识别：认汇总表、账目明细、对账单和粘贴文字
+  function normalizeFullWidth(s){
+    return String(s==null?"":s)
+    .replace(/[０-９]/g,function(c){ return String.fromCharCode(c.charCodeAt(0)-0xFEE0);})
+    .replace(/．/g,".").replace(/，/g,",").replace(/：/g,":")
+    .replace(/－/g,"-").replace(/／/g,"/");
+  }
   function detectInvoice(text){
     if(/无需发票|不用开票|不开票/.test(text)) return "na";
-    if(/未开发票|未开票|没开票|待开票/.test(text)) return "not";
-    if(/已开发票|已开票|发票已开|票已开/.test(text)) return "issued";
+    if(/未开发票|未开票|没开票|待开票|发票[:：]?\s*否/.test(text)) return "not";
+    if(/已开发票|已开票|发票已开|票已开|发票[:：]?\s*是/.test(text)) return "issued";
     return "not";
   }
   function detectSettled(text){
-    return /已收款|已结清|已到账|款已收|已收齐/.test(text) ? "settled" : "pending";
+    return /已收款|已收齐|款已收|已结清|已到账|已收(?![入])|已付/.test(text)? "settled": "pending";
+  }
+  // 表格单元格里的发票/状态：是/否、√/×、已收/未收都认；数字单元格返回 null 交给上层按金额判断
+  function detectInvoiceCell(v){
+    if(v==null||typeof v==="number") return null;
+    var s=String(v).trim();
+    if(!s) return null;
+    if(/无需|不用开|不开票|^na$/i.test(s)) return "na";
+    if(/未开|没开|待开|^否$|^×$|^✗$|^n$/i.test(s)) return "not";
+    if(/已开|开票了|^是$|^√$|^✓$|^✔$|^y$/i.test(s)) return "issued";
+    return null;
+  }
+  function detectStatusCell(v){
+    if(v==null||typeof v==="number") return null;
+    var s=String(v).trim();
+    if(!s) return null;
+    if(/待收|待付|未收|未付|未结|欠款|未到账/.test(s)) return "pending";
+    if(/已收|已付|结清|到账/.test(s)) return "settled";
+    return null;
   }
   function extractDate(text){
-    var m=text.match(/(\d{4})[年\-\/.](\d{1,2})[月\-\/.](\d{1,2})日?/);
+    var s=normalizeFullWidth(text);
+    var m=s.match(/(\d{4})[年\-\/.](\d{1,2})[月\-\/.](\d{1,2})日?/);
     if(m) return m[1]+"-"+pad(+m[2])+"-"+pad(+m[3]);
-    m=text.match(/(?:^|[^\d])(\d{1,2})月(\d{1,2})日/);
+    m=s.match(/(?:^|[^\d])(\d{1,2})月(\d{1,2})日/);
     if(m) return new Date().getFullYear()+"-"+pad(+m[1])+"-"+pad(+m[2]);
+    m=s.trim().match(/^(\d{4})(\d{2})(\d{2})$/);
+    if(m&&+m[2]>=1&&+m[2]<=12&&+m[3]>=1&&+m[3]<=31)
+    return m[1]+"-"+m[2]+"-"+m[3];
     return null;
   }
   function parseAmountCell(v){
     if(v==null) return null;
     if(typeof v==="number") return isFinite(v)?v:null;
-    var s=String(v).replace(/[¥￥,\s]/g,"");
+    var s=normalizeFullWidth(v).trim();
+    if(!s||/^(—|-|无|暂无)$/.test(s)) return null;
+    if(/%$/.test(s)) return null;
+    var neg=false;
+    if(/^\(.*\)$/.test(s)){ neg=true; s=s.slice(1,-1);}
+    s=s.replace(/[¥￥,\s元]/g,"");
     var m=s.match(/-?\d+(?:\.\d+)?/);
     if(!m) return null;
     var n=parseFloat(m[0]);
     if(/万/.test(s)) n*=10000;
-    return n;
+    return neg?-Math.abs(n):n;
   }
   function cleanClientName(s){
     return String(s||"")
-      .replace(/已开发票|已开票|未开发票|未开票|无需发票|已收款|已结清|已到账|待收款|未收款/g," ")
-      .replace(/[|｜\t:：;；,，、·•\-—_\/\\()（）【】\[\]]+/g," ")
-      .replace(/^\s*\d{1,2}\s+/,"")
-      .replace(/\s+/g," ").trim()
-      .replace(/\s*(消费|收入|成本|支出|回款|金额)$/,"")
-      .trim().slice(0,30);
+    .replace(/已开发票|已开票|未开发票|未开票|无需发票|已收款|已结清|已到账|待收款|未收款/g," ")
+    .replace(/[|｜\t:：;；,，、·•\-—_\/\\()（）\[\]]+/g," ")
+    .replace(/^\s*\d{1,2}\s+/,"")
+    .replace(/\s+/g," ").trim()
+    .replace(/\s*(消费|收入|成本|支出|回款|金额)$/,"")
+    .trim().slice(0,30);
   }
   // 把一行文字解析成 {name, inc, cost, profit, invoice, status, warn}，认不出返回 null
   function parseTableLine(rawLine){
-    var line=String(rawLine||"").trim();
+    var line=normalizeFullWidth(rawLine).trim();
     if(!line) return null;
     var rowDate=extractDate(line);
     var work=line
-      .replace(/\d{4}[年\-\/.]\d{1,2}[月\-\/.]\d{1,2}日?/g," ")
-      .replace(/\d{1,2}月\d{1,2}日/g," ")
-      .replace(/[¥￥]/g," ")
-      .replace(/(\d),(?=\d{3}\b)/g,"$1")
-      .replace(/(\d),(?=\d{3}\b)/g,"$1");
+    .replace(/\d{4}[年\-\/.]\d{1,2}[月\-\/.]\d{1,2}日?/g," ")
+    .replace(/\d{1,2}月\d{1,2}日/g," ")
+    .replace(/[¥￥]/g," ")
+    .replace(/(\d),(?=\d{3}\b)/g,"$1")
+    .replace(/(\d),(?=\d{3}\b)/g,"$1");
     // 行首序号 1. / 1、 不是金额
     work=work.replace(/^\s*\d{1,2}\s*[\.、)）]\s*/,"");
+    // 带标签的写法：「桃源足道 成本4500 收入12000」按标签对号，不按顺序猜
+    var labelRe=/(收入|消费|回款|营业额|成本|支出|花费|费用)\s*[:=]?\s*(-?\d+(?:\.\d+)?\s*万?)/g;
+    var labeled={}, lm, firstLabelAt=-1;
+    while((lm=labelRe.exec(work))!==null){
+      var val=parseFloat(lm[2]);
+      if(/万/.test(lm[2])) val*=10000;
+      if(/成本|支出|花费|费用/.test(lm[1])){ if(labeled.cost==null) labeled.cost=val;}
+      else if(labeled.inc==null) labeled.inc=val;
+      if(firstLabelAt<0) firstLabelAt=lm.index;
+    }
+    if(labeled.inc!=null||labeled.cost!=null){
+      var labelName=cleanClientName(work.slice(0,firstLabelAt));
+      if(labelName&&!/合计|总计|总和/.test(labelName)){
+        return {name:labelName,inc:labeled.inc||0,cost:labeled.cost||0,profit:null,
+          invoice:detectInvoice(line),status:detectSettled(line),warn:"",
+          isTotal:false,date:rowDate};
+      }
+    }
     var nums=[], m, re=/-?\d+(?:\.\d+)?\s*万?/g, firstNumAt=-1;
     while((m=re.exec(work))!==null){
-      if(work.charAt(re.lastIndex)==="%") continue;           // 百分比不是金额
+      if(work.charAt(re.lastIndex)==="%") continue; // 百分比不是金额
       var n=parseFloat(m[0]);
       if(/万/.test(m[0])) n*=10000;
       if(firstNumAt<0) firstNumAt=m.index;
@@ -2531,7 +2945,7 @@ footer{margin-top:36px;letter-spacing:.14em;font-size:12px}
       if(nums.length>=3){
         profit=nums[2];
         if(Math.abs((inc-cost)-profit)>Math.max(1,Math.abs(profit)*0.01))
-          warn="利润对不上：收入−成本="+fmt(inc-cost)+"，表上写的是 "+fmt(profit)+"，请核对收入和成本";
+        warn="利润对不上：收入−成本="+fmt(inc-cost)+"，表上写的是 "+fmt(profit)+"，请核对收入和成本";
       }
     }
     return {name:name,inc:inc,cost:cost,profit:profit,invoice:detectInvoice(line),
@@ -2542,12 +2956,12 @@ footer{margin-top:36px;letter-spacing:.14em;font-size:12px}
     String(text||"").split(/\r?\n/).forEach(function(line){
       if(!line.trim()) return;
       // 表头行：有列名但没有金额数字
-      if(/(客户|名称)/.test(line)&&/(收入|消费|成本|利润|金额)/.test(line)&&!/\d{2,}/.test(line)) return;
+      if(/(客户|名称|项目|日期)/.test(line)&&/(收入|消费|成本|利润|金额|发票)/.test(line)&&!/\d{2,}/.test(line)) return;
       var r=parseTableLine(line);
-      if(!r){ skipped++; return; }
+      if(!r){ skipped++; return;}
       if(r.date&&!foundDate) foundDate=r.date;
-      if(r.isTotal){ total=r; return; }
-      if(r.inc<=0&&r.cost<=0){ skipped++; return; }
+      if(r.isTotal){ total=r; return;}
+      if(r.inc<=0&&r.cost<=0){ skipped++; return;}
       rows.push(r);
     });
     return {rows:rows,total:total,skipped:skipped,date:foundDate};
@@ -2557,53 +2971,151 @@ footer{margin-top:36px;letter-spacing:.14em;font-size:12px}
     if(v instanceof Date) return v.getFullYear()+"-"+pad(v.getMonth()+1)+"-"+pad(v.getDate());
     return String(v).trim();
   }
-  // Excel/CSV 的二维表格：有表头就按列名对号入座，没有就逐行解析
+  /* 二维表格识别，三种格式都认：
+  1) 客户汇总表（客户/收入/成本…，含本账本导出的「客户汇总」）
+  2) 账目明细（日期/客户/收支/金额…，本账本导出的「账目明细」逐笔汇总回每家）
+  3) 对账单（项目/金额/发票/收款状态，客户名从标题行取）
+  没有表头就逐行按文字解析。 */
   function parseGrid(grid){
-    var headerIdx=-1,cols={};
-    for(var i=0;i<Math.min(grid.length,6);i++){
-      var cells=(grid[i]||[]).map(cellText), map={};
+    grid=(grid||[]).map(function(r){ return r||[];});
+    var headerIdx=-1,cols=null;
+    for(var i=0;i<Math.min(grid.length,8);i++){
+      var cells=grid[i].map(cellText), map={};
       cells.forEach(function(c,j){
-        if(/客户|名称|公司/.test(c)&&map.name==null) map.name=j;
-        else if(/收入|消费|回款|销售额/.test(c)&&map.inc==null) map.inc=j;
-        else if(/成本|支出|花费/.test(c)&&map.cost==null) map.cost=j;
-        else if(/利润|结余/.test(c)&&map.profit==null) map.profit=j;
-        else if(/发票/.test(c)&&map.invoice==null) map.invoice=j;
-        else if(/收款|结清|状态/.test(c)&&map.status==null) map.status=j;
-        else if(/日期|时间/.test(c)&&map.date==null) map.date=j;
+        var h=normalizeFullWidth(c).replace(/\s/g,"");
+        if(!h) return;
+        if(map.type==null&&/收支|收付类型/.test(h)) map.type=j;
+        else if(map.name==null&&/客户|名称|公司|店名|商户|对方单位/.test(h)) map.name=j;
+        else if(map.inc==null&&/收入|消费|回款|销售额|营业额|应收|实收|流水/.test(h)) map.inc=j;
+        else if(map.cost==null&&/成本|支出|花费|费用/.test(h)) map.cost=j;
+        else if(map.profit==null&&/利润|结余|毛利/.test(h)) map.profit=j;
+        else if(map.invoice==null&&/发票/.test(h)) map.invoice=j;
+        else if(map.status==null&&/收款|付款|结清|状态/.test(h)) map.status=j;
+        else if(map.date==null&&/日期|时间/.test(h)) map.date=j;
+        else if(map.party==null&&/项目|明细|说明/.test(h)) map.party=j;
+        else if(map.category==null&&/分类|类别/.test(h)) map.category=j;
+        else if(map.amount==null&&/金额/.test(h)) map.amount=j;
       });
-      if(map.name!=null&&(map.inc!=null||map.cost!=null)){ headerIdx=i; cols=map; break; }
+      var ok=(map.name!=null&&(map.inc!=null||map.cost!=null||map.amount!=null))||
+      (map.type!=null&&map.amount!=null)||
+      (map.amount!=null&&(map.party!=null||map.category!=null));
+      if(ok){ headerIdx=i; cols=map; break;}
     }
     if(headerIdx<0){
       return parseTableText(grid.map(function(r){
-        return (r||[]).map(cellText).join("\t"); }).join("\n"));
+        return r.map(cellText).join("\t");}).join("\n"));
     }
+    // 对账单标题里的客户名：「仟禧广告 · 桃源足道 · 2026年12月对账单」
+    var titleClient="";
+    for(var t=0;t<headerIdx;t++){
+      var line=grid[t].map(cellText).join(" ");
+      var tm=line.match(/·\s*([^·]+?)\s*·[^·]*对账单/)||
+      line.match(/^(.+?)\s*\d{4}年\d{1,2}月对账单/);
+      if(tm){ titleClient=cleanClientName(tm[1]); break;}
+    }
+    var isDetail=cols.type!=null&&cols.amount!=null;
+    var isStatement=!isDetail&&cols.name==null&&cols.amount!=null;
     var rows=[],total=null,skipped=0,foundDate=null;
-    for(var k=headerIdx+1;k<grid.length;k++){
-      var row=grid[k]||[];
-      var name=cleanClientName(cellText(row[cols.name]));
-      var inc=cols.inc!=null?parseAmountCell(row[cols.inc]):null;
-      var cost=cols.cost!=null?parseAmountCell(row[cols.cost]):null;
-      var profit=cols.profit!=null?parseAmountCell(row[cols.profit]):null;
-      if(!name&&(inc==null&&cost==null)) continue;
-      if(!name||((inc||0)<=0&&(cost||0)<=0)){ skipped++; continue; }
-      var invText=cols.invoice!=null?cellText(row[cols.invoice]):"";
-      var stText=cols.status!=null?cellText(row[cols.status]):"";
-      var dText=cols.date!=null?cellText(row[cols.date]):"";
-      var r={name:name,inc:inc||0,cost:cost||0,profit:profit,
-        invoice:detectInvoice(invText),status:detectSettled(stText),
-        warn:"",isTotal:/合计|总计|总和/.test(name),date:extractDate(dText)};
+    if(isDetail||isStatement){
+      var byName={},order=[];
+      function aggRow(name){
+        if(!byName[name]){
+          byName[name]={name:name,inc:0,cost:0,profit:null,invoice:"issued",status:"settled",
+            warn:"",isTotal:false,date:null,_invSeen:false,_stSeen:false};
+          order.push(name);
+        }
+        return byName[name];
+      }
+      for(var k=headerIdx+1;k<grid.length;k++){
+        var row=grid[k];
+        var amt=parseAmountCell(row[cols.amount]);
+        if(amt==null) continue;
+        var label=[cols.party,cols.category,cols.name].map(function(ci){
+          return ci!=null?cellText(row[ci]):"";
+        }).join(" ");
+        var rowDate=cols.date!=null?extractDate(cellText(row[cols.date])):null;
+        if(/收入合计/.test(label)&&!rowDate){
+          total={name:"合计",inc:Math.abs(amt),cost:0,profit:null}; continue;
+        }
+        // 合计/利润/已收款/待收款等汇总行不是明细，别重复入账；
+        // 明细表的汇总行客户列是空的，也一并跳过
+        if(/合计|利润|已收款|待收款|未开发票|往月|请核对|生成日期/.test(label)&&!rowDate) continue;
+        if(isDetail&&!rowDate&&cols.name!=null&&!cellText(row[cols.name])) continue;
+        var name=isStatement
+        ? (titleClient||cleanClientName(cols.party!=null?cellText(row[cols.party]):""))
+        : (cleanClientName(cols.name!=null?cellText(row[cols.name]):"")||"公司日常");
+        if(!name){ skipped++; continue;}
+        var typeText=cols.type!=null?cellText(row[cols.type]):"收入";
+        var isInc=isStatement?true
+        :(/收入|收款|回款/.test(typeText)?true
+        :(/支出|付款|成本/.test(typeText)?false:amt>=0));
+        var g=aggRow(name);
+        if(isInc){
+          g.inc+=Math.abs(amt);
+          var inv=cols.invoice!=null?detectInvoiceCell(row[cols.invoice]):null;
+          if(inv){ g._invSeen=true;
+            if(inv==="not") g.invoice="not";
+            else if(inv==="na"&&g.invoice!=="not") g.invoice="na";
+          }
+          var st=cols.status!=null?detectStatusCell(row[cols.status]):null;
+          if(st){ g._stSeen=true; if(st==="pending") g.status="pending";}
+        }else{
+          g.cost+=Math.abs(amt);
+        }
+        if(rowDate&&(!foundDate||rowDate>foundDate)) foundDate=rowDate;
+      }
+      rows=order.map(function(n){
+        var g=byName[n];
+        if(!g._invSeen) g.invoice="not";
+        if(!g._stSeen) g.status="pending";
+        delete g._invSeen; delete g._stSeen;
+        g.inc=Math.round(g.inc*100)/100; g.cost=Math.round(g.cost*100)/100;
+        return g;
+      }).filter(function(g){ return g.inc>0||g.cost>0;});
+      return {rows:rows,total:total,skipped:skipped,date:foundDate};
+    }
+    // 普通客户汇总表：一行一家
+    for(var k2=headerIdx+1;k2<grid.length;k2++){
+      var row2=grid[k2];
+      var name2=cleanClientName(cellText(row2[cols.name]));
+      var inc=cols.inc!=null?parseAmountCell(row2[cols.inc])
+      :(cols.amount!=null?parseAmountCell(row2[cols.amount]):null);
+      var cost=cols.cost!=null?parseAmountCell(row2[cols.cost]):null;
+      var profit=cols.profit!=null?parseAmountCell(row2[cols.profit]):null;
+      if(!name2&&(inc==null&&cost==null)) continue;
+      if(!name2||((inc||0)<=0&&(cost||0)<=0)){ skipped++; continue;}
+      // 发票/待收款列是金额时（导出的客户汇总）：金额>0 就是未开票/待收款
+      var invCell=cols.invoice!=null?row2[cols.invoice]:null;
+      var invoice=detectInvoiceCell(invCell);
+      if(invoice==null){
+        var invNum=parseAmountCell(invCell);
+        invoice=(invNum!=null&&cellText(invCell)!=="")
+        ? (invNum>0?"not":"issued"): detectInvoice(cellText(invCell));
+      }
+      var stCell=cols.status!=null?row2[cols.status]:null;
+      var status=detectStatusCell(stCell);
+      if(status==null){
+        var stNum=parseAmountCell(stCell);
+        status=(stNum!=null&&cellText(stCell)!=="")
+        ? (stNum>0?"pending":"settled"): detectSettled(cellText(stCell));
+      }
+      var dText=cols.date!=null?cellText(row2[cols.date]):"";
+      var r={name:name2,inc:inc||0,cost:cost||0,profit:profit,
+        invoice:invoice,status:status,
+        warn:"",isTotal:/合计|总计|总和/.test(name2),date:extractDate(dText)};
       if(profit!=null&&Math.abs((r.inc-r.cost)-profit)>Math.max(1,Math.abs(profit)*0.01))
-        r.warn="利润对不上：收入−成本="+fmt(r.inc-r.cost)+"，表上写的是 "+fmt(profit)+"，请核对收入和成本";
+      r.warn="利润对不上：收入−成本="+fmt(r.inc-r.cost)+"，表上写的是 "+fmt(profit)+"，请核对收入和成本";
       if(r.date&&!foundDate) foundDate=r.date;
-      if(r.isTotal){ total=r; continue; }
+      if(r.isTotal){ total=r; continue;}
       rows.push(r);
     }
     return {rows:rows,total:total,skipped:skipped,date:foundDate};
   }
   function parseCsvText(text){
+    text=normalizeFullWidth(text);
     // 先去掉千分位逗号（12,000），免得被当成 CSV 分隔符拆开
-    text=String(text||"").replace(/(\d),(?=\d{3}(\D|$))/g,"$1")
-                         .replace(/(\d),(?=\d{3}(\D|$))/g,"$1");
+    text=text.replace(/(\d),(?=\d{3}(\D|$))/g,"$1")
+    .replace(/(\d),(?=\d{3}(\D|$))/g,"$1");
     var grid=text.split(/\r?\n/).filter(function(l){return l.trim();}).map(function(line){
       var cells=[],cur="",inQ=false;
       for(var i=0;i<line.length;i++){
@@ -2613,13 +3125,15 @@ footer{margin-top:36px;letter-spacing:.14em;font-size:12px}
           else if(ch==='"') inQ=false;
           else cur+=ch;
         }else if(ch==='"') inQ=true;
-        else if(ch===","||ch==="\t"||ch===";"){cells.push(cur);cur="";}
+        else if(ch===","||ch==="\t"||ch===";"||ch==="|"){cells.push(cur);cur="";}
         else cur+=ch;
       }
       cells.push(cur); return cells;
     });
     return parseGrid(grid);
   }
+  // [io-parse:end]
+
   function showImportResult(parsed,sourceLabel){
     importRows=parsed.rows; importTotal=parsed.total; importSourceLabel=sourceLabel;
     if(parsed.date) $("importDate").value=parsed.date;
@@ -2812,35 +3326,47 @@ footer{margin-top:36px;letter-spacing:.14em;font-size:12px}
     if(!file) return;
     var name=(file.name||"").toLowerCase();
     $("importPreviewImg").hidden=true;
-    setOcrStatus("正在读取表格文件…",0.3);
-    openImport(true);
-    if(/\.(csv|tsv|txt)$/.test(name)){
-      var reader=new FileReader();
-      reader.onload=function(){
-        var text=String(reader.result||"");
-        $("ocrText").value=text; $("ocrTextWrap").hidden=false;
-        showImportResult(parseCsvText(text),"表格文件");
-      };
-      reader.onerror=function(){ setOcrStatus("这个文件读不出来，换一个 CSV 或 Excel 文件试试。"); };
-      reader.readAsText(file);
+    if(/\.(xlsx|xls)$/.test(name)){
+      setOcrStatus("正在读取 Excel 表格…",0.3);
+      openImport(true);
+      loadScriptAny(XLSX_URLS)
+        .then(function(){ return file.arrayBuffer(); })
+        .then(function(buf){
+          if(typeof XLSX==="undefined") throw new Error("no xlsx");
+          var wb=XLSX.read(buf,{type:"array",cellDates:true});
+          // 多张表时优先认「账目明细」，其余选认出客户最多的那张
+          var names=wb.SheetNames.slice().sort(function(a,b){
+            return (b==="账目明细"?1:0)-(a==="账目明细"?1:0);
+          });
+          var best=null,bestText="";
+          names.forEach(function(sn){
+            var grid=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:""});
+            var parsed=parseGrid(grid);
+            if(!best||parsed.rows.length>best.rows.length){
+              best=parsed;
+              bestText=grid.map(function(r){return (r||[]).map(cellText).join("\t");}).join("\n");
+            }
+          });
+          $("ocrText").value=bestText; $("ocrTextWrap").hidden=false;
+          showImportResult(best,"Excel 表格");
+        }).catch(function(){
+          setOcrStatus("Excel 文件没能读出来（可能是网络加载失败或文件损坏）。"+
+            "可以把表格另存为 CSV 再传，或者复制表格文字粘贴到下面导入。");
+          $("ocrTextWrap").hidden=false;
+        });
       return;
     }
-    loadScriptAny(XLSX_URLS)
-      .then(function(){
-        return file.arrayBuffer();
-      }).then(function(buf){
-        if(typeof XLSX==="undefined") throw new Error("no xlsx");
-        var wb=XLSX.read(buf,{type:"array",cellDates:true});
-        var sheet=wb.Sheets[wb.SheetNames[0]];
-        var grid=XLSX.utils.sheet_to_json(sheet,{header:1,raw:true,defval:""});
-        $("ocrText").value=grid.map(function(r){return (r||[]).map(cellText).join("\t");}).join("\n");
-        $("ocrTextWrap").hidden=false;
-        showImportResult(parseGrid(grid),"Excel 表格");
-      }).catch(function(){
-        setOcrStatus("Excel 文件没能读出来（可能是网络加载失败或文件损坏）。"+
-          "可以把表格另存为 CSV 再传，或者复制表格文字粘贴到下面导入。");
-        $("ocrTextWrap").hidden=false;
-      });
+    // CSV / TXT / JSON / 没扩展名：先按账本备份识别，不是备份再按表格识别
+    setOcrStatus("正在读取文件…",0.3);
+    openImport(true);
+    readFileText(file).then(function(text){
+      if(tryRestoreBackupText(text)){ closeImport(); return; }
+      $("ocrText").value=text; $("ocrTextWrap").hidden=false;
+      showImportResult(parseCsvText(text),"表格文件");
+    }).catch(function(){
+      setOcrStatus("这个文件读不出来，换一个 CSV、Excel 或账本备份文件试试。");
+      $("ocrTextWrap").hidden=false;
+    });
   }
   function openImport(scroll){
     $("importCard").hidden=false;
