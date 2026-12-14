@@ -293,6 +293,36 @@ form .grid{display:grid;grid-template-columns:1fr 1fr;gap:13px 15px;margin-top:1
 .hidden{display:none!important}
 
 .foot{color:var(--muted);font-size:13px;text-align:center;margin-top:24px;line-height:1.8}
+.export-backdrop{
+  position:fixed;inset:0;z-index:60;background:rgba(46,32,20,.5);
+  display:flex;align-items:flex-end;justify-content:center;
+  padding:16px;padding-bottom:max(16px,env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+}
+.export-sheet{
+  background:var(--card);color:var(--ink);border:1px solid var(--line-soft);
+  border-radius:24px;width:100%;max-width:520px;padding:21px;
+  box-shadow:0 24px 60px rgba(46,32,20,.35);
+  max-height:calc(100dvh - 32px);overflow:auto;
+}
+@media (min-width:641px){.export-backdrop{align-items:center}}
+.export-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.export-head h2{font-family:var(--serif);font-size:21px;margin:0;letter-spacing:.02em}
+.export-close{
+  flex:0 0 auto;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);
+  background:var(--card-soft);color:var(--muted);font-size:16px;line-height:1;
+}
+.export-file{background:var(--card-soft);border:1px solid var(--line-soft);border-radius:16px;padding:13px 15px;margin-top:14px}
+.export-fname{font-weight:700;word-break:break-all}
+.export-fmeta{color:var(--muted);font-size:13px;margin-top:2px}
+.export-guide{margin:14px 0 0}
+.export-main{width:100%;margin-top:15px;min-height:54px}
+.export-alt{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:10px}
+.export-alt .btn{padding-left:10px;padding-right:10px;font-size:14px;text-align:center}
+.export-copy{width:100%;margin-top:10px}
+.export-status{margin:13px 0 0;font-weight:650;min-height:24px}
+.export-status.ok{color:var(--green)}
+.export-status.err{color:var(--red)}
+.export-tip{color:var(--muted);font-size:13px;margin:5px 0 0}
 .toast{
   position:fixed;left:50%;bottom:calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
   transform:translate(-50%,16px);background:var(--chip-on-bg);color:var(--chip-on-ink);
@@ -675,7 +705,7 @@ form .grid{display:grid;grid-template-columns:1fr 1fr;gap:13px 15px;margin-top:1
 
   <section class="card">
     <h2>备份和导出</h2>
-    <p class="hint">数据只存在这台手机/电脑的浏览器里，不自动同步。手机和公司电脑之间转移：先在这里导出备份文件，传到另一台设备后用「导入备份恢复」。备份不含 PDF 原件，PDF 请自己另存。导出 Excel 可在公司电脑直接打开查看。粘贴多家商铺文本导入请用页面上方的「📥 粘贴文本批量导入商铺」，这里的导入只认本页面导出的备份文件。</p>
+    <p class="hint">数据只存在这台手机/电脑的浏览器里，不自动同步。手机和公司电脑之间转移：先在这里导出备份文件，传到另一台设备后用「导入备份恢复」。备份不含 PDF 原件，PDF 请自己另存。导出 Excel 可在公司电脑直接打开查看。<b>手机上点导出后会弹出保存窗口：优先点大按钮，在系统菜单里选「存储到文件」或微信；没有大按钮时，点「在新窗口打开」或长按链接保存，别直接关掉窗口。</b>粘贴多家商铺文本导入请用页面上方的「📥 粘贴文本批量导入商铺」，这里的导入只认本页面导出的备份文件。</p>
     <div class="toolbar" style="margin:0">
       <button class="btn small" id="btnExcel2" type="button">导出 Excel（多表 .xlsx）</button>
       <button class="btn small" id="btnBackup" type="button">导出备份文件</button>
@@ -691,6 +721,27 @@ form .grid{display:grid;grid-template-columns:1fr 1fr;gap:13px 15px;margin-top:1
 </div>
 <input type="file" id="shopPdfInput" accept="application/pdf,.pdf" multiple hidden>
 <input type="file" id="revenueFileInput" accept=".pdf,.xlsx,.xls,.csv,.tsv,.txt,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain" multiple hidden>
+<div class="export-backdrop hidden" id="exportBackdrop">
+  <div class="export-sheet" role="dialog" aria-modal="true" aria-labelledby="exportTitle">
+    <div class="export-head">
+      <h2 id="exportTitle">文件已生成</h2>
+      <button class="export-close" id="exportClose" type="button" aria-label="关闭">✕</button>
+    </div>
+    <div class="export-file">
+      <div class="export-fname" id="exportFileName"></div>
+      <div class="export-fmeta" id="exportFileMeta"></div>
+    </div>
+    <p class="export-guide" id="exportGuide"></p>
+    <button class="btn primary export-main" id="exportShare" type="button">📤 保存 / 发送这个文件</button>
+    <div class="export-alt">
+      <a class="btn" id="exportOpen" target="_blank" rel="noopener">在新窗口打开</a>
+      <a class="btn" id="exportDownload">直接下载</a>
+    </div>
+    <button class="btn export-copy hidden" id="exportCopy" type="button">复制备份内容（文件实在存不下时用）</button>
+    <p class="export-status" id="exportStatus" aria-live="polite"></p>
+    <p class="export-tip" id="exportTip"></p>
+  </div>
+</div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -3525,8 +3576,8 @@ $("btnReconCsv").addEventListener("click", function(){
   var csv = "﻿" + rows.map(function(r){
     return r.map(function(v){ return '"' + String(v).replace(/"/g, '""') + '"'; }).join(",");
   }).join("\r\n");
-  download("月度核对-" + reconMonth + ".csv", csv, "text/csv;charset=utf-8");
-  toast("本月核对表已导出");
+  download("月度核对-" + reconMonth + ".csv", csv, "text/csv;charset=utf-8",
+    {note: "本月核对表，存好后用 Excel 或 WPS 打开。"});
 });
 document.addEventListener("change", function(ev){
   var rf = ev.target.closest("[data-recon-field]");
@@ -6633,18 +6684,154 @@ $("btnNotify").addEventListener("click", function(){
   });
 });
 
-/* ---------- 导出 / 导入 ---------- */
-function download(name, content, type){
-  var blob = new Blob([content], {type: type || "text/plain;charset=utf-8"});
-  var a = document.createElement("a");
-  a.href = URL.createObjectURL(blob); a.download = name;
-  document.body.appendChild(a); a.click();
-  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+/* ---------- 导出 / 导入 ----------
+   手机应用内浏览器常把普通下载吞掉、文件找不到，所以导出不再直接触发下载：
+   先把文件生成好并弹出保存窗口，优先用系统分享（navigator.share 带文件）
+   存到「文件」或发微信；分享不可用/失败时，给出可在新窗口打开、也可长按
+   保存的真实链接。窗口不关，文件链接就一直有效。 */
+var exportState = null;
+function exportMime(name, type){
+  var mime = String(type || "").split(";")[0].trim();
+  if(mime) return mime;
+  if(/\.xlsx$/i.test(name)) return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  if(/\.json$/i.test(name)) return "application/json";
+  if(/\.csv$/i.test(name)) return "text/csv";
+  if(/\.ics$/i.test(name)) return "text/calendar";
+  return "application/octet-stream";
+}
+function canShareExportFile(file){
+  try{
+    return !!(file && navigator.share && navigator.canShare &&
+      navigator.canShare({files: [file]}));
+  }catch(e){ return false; }
+}
+function setExportStatus(msg, cls){
+  var el = $("exportStatus");
+  el.textContent = msg || "";
+  el.className = "export-status" + (cls ? " " + cls : "");
+}
+function exportFallbackGuide(){
+  return "这个浏览器不能直接弹出系统分享（应用内浏览器常见）。请点下面「在新窗口打开」，打开后点分享图标选「存储到文件」或微信；也可以长按下面任一链接，选「下载链接」或「存储链接文件」。电脑上点「直接下载」，文件在浏览器下载文件夹里。";
+}
+function presentExport(blob, name, opts){
+  opts = opts || {};
+  if(exportState && exportState.url){
+    var oldUrl = exportState.url;
+    setTimeout(function(){ URL.revokeObjectURL(oldUrl); }, 60000);
+  }
+  var mime = exportMime(name, blob.type || opts.type);
+  var file = null;
+  try{ file = new File([blob], name, {type: mime}); }catch(e){ file = null; }
+  var url = URL.createObjectURL(blob);
+  exportState = {
+    file: file, url: url, name: name,
+    copyText: opts.copyText || "",
+    shareCapable: canShareExportFile(file)
+  };
+  $("exportFileName").textContent = name;
+  $("exportFileMeta").textContent = (fmtSize(blob.size) ? fmtSize(blob.size) + " · " : "") +
+    "文件已经生成好，还没存到手机/电脑里，按下面一步保存";
+  $("exportGuide").textContent = exportState.shareCapable
+    ? "点下面大按钮，在手机弹出的菜单里选「存储到文件」存到手机，或选微信发给自己/同事。保存好之前不要关掉这个窗口，关掉后要重新导出。"
+    : exportFallbackGuide();
+  var shareBtn = $("exportShare");
+  shareBtn.classList.toggle("hidden", !exportState.shareCapable);
+  shareBtn.disabled = false;
+  shareBtn.textContent = "📤 保存 / 发送（选「存储到文件」或微信）";
+  var openLink = $("exportOpen"), dlLink = $("exportDownload");
+  openLink.href = url; openLink.removeAttribute("download");
+  dlLink.href = url; dlLink.setAttribute("download", name);
+  $("exportCopy").classList.toggle("hidden", !exportState.copyText);
+  $("exportTip").textContent = opts.note || "";
+  setExportStatus("");
+  $("exportBackdrop").classList.remove("hidden");
+  document.body.style.overflow = "hidden";
+  (exportState.shareCapable ? shareBtn : openLink).focus();
+}
+function closeExport(){
+  $("exportBackdrop").classList.add("hidden");
+  document.body.style.overflow = "";
+  if(exportState && exportState.url){
+    var url = exportState.url;
+    /* 延迟回收，给已在新窗口打开的文件留出加载/保存时间 */
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 60000);
+  }
+  exportState = null;
+}
+$("exportClose").addEventListener("click", closeExport);
+$("exportBackdrop").addEventListener("click", function(ev){
+  if(ev.target === $("exportBackdrop")) closeExport();
+});
+document.addEventListener("keydown", function(ev){
+  if(ev.key === "Escape" && exportState) closeExport();
+});
+$("exportShare").addEventListener("click", function(){
+  if(!exportState || !exportState.file) return;
+  var btn = $("exportShare"), name = exportState.name;
+  btn.disabled = true;
+  btn.textContent = "正在打开系统分享…";
+  var sharePromise;
+  try{ sharePromise = navigator.share({files: [exportState.file], title: name}); }
+  catch(e){ sharePromise = Promise.reject(e); }
+  sharePromise.then(function(){
+    setExportStatus("已完成分享/保存。若选了「存储到文件」，在「文件」App 里找「" + name +
+      "」；若发了微信，在微信对话里就能打开。需要再存一份就再点大按钮，好了点右上角 ✕ 关闭。", "ok");
+    toast("文件已分享/保存：" + name);
+  }).catch(function(err){
+    if(err && err.name === "AbortError"){
+      setExportStatus("你取消了分享，文件还在这里。想存到手机就再点大按钮，选「存储到文件」或微信；也可以用下面链接在新窗口打开，或长按链接保存。");
+    }else{
+      if(exportState) exportState.shareCapable = false;
+      btn.classList.add("hidden");
+      $("exportGuide").textContent = exportFallbackGuide();
+      setExportStatus("系统分享没能打开，已改用下面的链接保存，别直接关掉这个窗口。", "err");
+      $("exportOpen").focus();
+    }
+  }).then(function(){
+    btn.disabled = false;
+    btn.textContent = "📤 保存 / 发送（选「存储到文件」或微信）";
+  });
+});
+$("exportOpen").addEventListener("click", function(){
+  setExportStatus("已在新窗口打开。打开后点分享图标选「存储到文件」或微信；若新窗口是空白或没提示保存，回到这里长按链接选「下载链接/存储链接文件」。");
+});
+$("exportDownload").addEventListener("click", function(){
+  if(!exportState) return;
+  setExportStatus("已开始下载，文件名「" + exportState.name +
+    "」。电脑上在浏览器下载文件夹里找；手机上若没提示保存，长按这个链接选「下载链接/存储链接文件」，或点上面大按钮分享保存。");
+});
+$("exportCopy").addEventListener("click", function(){
+  if(!exportState || !exportState.copyText) return;
+  var text = exportState.copyText;
+  function done(){
+    setExportStatus("备份内容已复制。马上粘贴发到微信文件传输助手或备忘录保存；恢复时把内容存成 .json 文件，再用「导入备份恢复」选它。", "ok");
+  }
+  function fallback(){
+    var ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    var ok = false;
+    try{ ok = document.execCommand("copy"); }catch(e){ ok = false; }
+    ta.remove();
+    if(ok) done();
+    else setExportStatus("复制没成功，请改用上面大按钮或链接把备份文件存到「文件」/微信。", "err");
+  }
+  if(navigator.clipboard && navigator.clipboard.writeText)
+    navigator.clipboard.writeText(text).then(done).catch(fallback);
+  else fallback();
+});
+function download(name, content, type, opts){
+  var blob = content instanceof Blob ? content
+    : new Blob([content], {type: type || "text/plain;charset=utf-8"});
+  presentExport(blob, name, opts || {});
 }
 $("btnBackup").addEventListener("click", function(){
   if(!contracts.length){ toast("还没有合同可备份"); return; }
-  download("商铺合同备份-" + iso(today()) + ".json", JSON.stringify(contracts, null, 2), "application/json");
-  toast("备份文件已导出（不含 PDF 原件），存好它");
+  var json = JSON.stringify(contracts, null, 2);
+  download("商铺合同备份-" + iso(today()) + ".json", json, "application/json", {
+    note: "这是备份文件（不含 PDF 原件）。存到「文件」或微信后，换手机/电脑时用「导入备份恢复」选这个文件。",
+    copyText: json
+  });
 });
 $("btnImport").addEventListener("click", function(){ $("importInput").click(); });
 $("importInput").addEventListener("change", function(ev){
@@ -6684,8 +6871,8 @@ $("btnCsv").addEventListener("click", function(){
   var csv = "﻿" + rows.map(function(r){
     return r.map(function(v){ return '"' + String(v).replace(/"/g, '""') + '"'; }).join(",");
   }).join("\r\n");
-  download("商铺合同一览-" + iso(today()) + ".csv", csv, "text/csv;charset=utf-8");
-  toast("表格已导出，用 Excel 或 WPS 打开");
+  download("商铺合同一览-" + iso(today()) + ".csv", csv, "text/csv;charset=utf-8",
+    {note: "商铺一览表，存好后用 Excel 或 WPS 打开。"});
 });
 
 /* ---------- 本地生成 Excel (.xlsx，带公式和样式，无外部库) ---------- */
@@ -7205,12 +7392,9 @@ function exportExcel(){
      widths: [16,10,24,20,18,20,13,22], moneyCols: [6], rows: mismatchRows,
      condFormats: [{range: "H3:H" + (mismatchRows.length + 2), formula: 'NOT(ISERROR(SEARCH("不一致",H3)))', dxf: 0}]}
   ]);
-  var a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = "商铺合同管理-" + iso(today()) + ".xlsx";
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 5000);
-  toast("Excel 已导出（带公式），可在公司电脑打开");
+  presentExport(blob, "商铺合同管理-" + iso(today()) + ".xlsx", {
+    note: "这是完整的 Excel（多表、带公式）。存到「文件」后用 WPS/Excel 打开，或发微信到公司电脑打开。"
+  });
 }
 $("btnExcel").addEventListener("click", exportExcel);
 $("btnExcel2").addEventListener("click", exportExcel);
@@ -7244,8 +7428,8 @@ $("btnPayCsv").addEventListener("click", function(){
   var csv = "﻿" + rows.map(function(r){
     return r.map(function(v){ return '"' + String(v).replace(/"/g, '""') + '"'; }).join(",");
   }).join("\r\n");
-  download("收款发票记录-" + iso(today()) + ".csv", csv, "text/csv;charset=utf-8");
-  toast("收款/发票记录已导出");
+  download("收款发票记录-" + iso(today()) + ".csv", csv, "text/csv;charset=utf-8",
+    {note: "收款/发票记录，存好后用 Excel 或 WPS 打开。"});
 });
 
 function exportIcs(){
@@ -7338,8 +7522,8 @@ function exportIcs(){
     }
   });
   lines.push("END:VCALENDAR");
-  download("商铺收钱提醒.ics", lines.join("\r\n"), "text/calendar;charset=utf-8");
-  toast("已导出 " + count + " 个提醒，打开文件导入手机日历即可");
+  download("商铺收钱提醒.ics", lines.join("\r\n"), "text/calendar;charset=utf-8",
+    {note: "里面有 " + count + " 个提醒。保存/发送后打开这个文件，导入手机日历即可。"});
 }
 $("btnIcs").addEventListener("click", exportIcs);
 $("btnIcs2").addEventListener("click", exportIcs);
