@@ -251,6 +251,21 @@ textarea.paste{
   padding:12px 14px;background:var(--input-bg);resize:vertical;margin-top:11px;
 }
 .progress{font-size:14px;color:var(--accent);font-weight:650;margin-top:10px;min-height:22px}
+.bulk-import{border:2px solid var(--accent);background:linear-gradient(180deg,var(--card-soft),var(--card))}
+.bulk-import h2{font-size:22px}
+textarea.bulk-paste{min-height:168px;font-size:15px}
+.bulk-preview{margin-top:14px}
+.bulk-summary{background:var(--accent-soft);border-radius:17px;padding:14px 16px;font-weight:650}
+.bulk-summary .sub-line{font-weight:400;color:var(--muted);font-size:13px;margin-top:3px}
+.bulk-item{border:1px solid var(--line-soft);border-radius:17px;padding:14px 16px;margin-top:11px;background:var(--card)}
+.bulk-item.invalid{border-color:var(--red);background:var(--red-soft)}
+.bulk-item .head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;font-weight:700}
+.bulk-item .meta{color:var(--muted);font-size:13px;margin-top:4px;word-break:break-word}
+.bulk-item .arrears-line2{margin-top:6px;font-variant-numeric:tabular-nums}
+.bulk-item .warn{color:var(--amber);font-size:13px;margin-top:5px}
+.bulk-item .err{color:var(--red);font-size:13px;font-weight:650;margin-top:5px}
+.bulk-ops{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.bulk-ops .primary{flex:1;min-width:180px}
 .file-list{margin-top:8px;font-size:14px}
 .file-list div{padding:5px 0;border-bottom:1px solid var(--line-soft);word-break:break-all}
 
@@ -334,11 +349,30 @@ form .grid{display:grid;grid-template-columns:1fr 1fr;gap:13px 15px;margin-top:1
   </div>
 
   <div class="toolbar">
-    <button class="btn primary" id="btnAdd" type="button">＋ 添加商铺合同</button>
+    <button class="btn primary" id="btnGotoBulk" type="button">📥 粘贴文本导入商铺</button>
+    <button class="btn" id="btnAdd" type="button">＋ 手动添加一家</button>
     <button class="btn" id="btnNotify" type="button">开启提醒</button>
     <button class="btn" id="btnIcs" type="button">导出日历提醒</button>
     <button class="btn" id="btnExcel" type="button">导出 Excel</button>
   </div>
+
+  <section class="card bulk-import" id="bulkImportCard">
+    <h2>📥 粘贴文本批量导入商铺</h2>
+    <p class="hint">把聪明蛋整理好的<b>多家商铺文本</b>整段粘贴到下面（七家一起粘贴也可以），点「① 识别预览」，核对每家的欠款和管理关注没问题后，再点「② 确认导入并保存」。每家用「商铺名称：」开头，或用【商铺名】/## 商铺名 分隔；写了「欠款状态」和「管理关注」的会一起登记。已有的商铺会按商铺名更新，不会重复添加。下面的「导入备份恢复」是恢复备份文件用的，文本导入用这里。</p>
+    <textarea class="paste bulk-paste" id="bulkPasteText" placeholder="把多家商铺的导入文本整段粘贴到这里，例如：&#10;&#10;【商铺一】&#10;商铺名称：……&#10;承租方：……&#10;面积：……㎡&#10;租金起算日：2026-01-01&#10;合同到期日期：2030-12-31&#10;日租金单价：2.2元/天/平方米&#10;收款节奏：按起租日推季度提前1个月收&#10;欠款状态：2027年1-3月租金18,000元未收，合计欠18,000元&#10;管理关注：欠款风险|对方未按期付款，持续催收||紧急&#10;&#10;【商铺二】&#10;商铺名称：……（下一家照样写）"></textarea>
+    <div class="bulk-ops">
+      <button class="btn primary" id="btnBulkPreview" type="button">① 识别预览</button>
+      <button class="btn primary" id="btnBulkConfirm" type="button" disabled>② 确认导入并保存</button>
+    </div>
+    <div class="bulk-ops">
+      <button class="btn small" id="btnBulkTemplate" type="button">复制批量导入格式（示例）</button>
+      <button class="btn small" id="btnBulkFile" type="button">从文件导入（.txt）</button>
+      <input type="file" id="bulkFileInput" accept=".txt,.json,text/plain,application/json" hidden>
+      <button class="btn small" id="btnBulkClear" type="button">清空文本框</button>
+    </div>
+    <div class="progress" id="bulkProgress"></div>
+    <div class="bulk-preview" id="bulkPreview"></div>
+  </section>
 
   <section class="card" id="formCard" hidden>
     <h2 id="formTitle">添加商铺合同</h2>
@@ -641,11 +675,11 @@ form .grid{display:grid;grid-template-columns:1fr 1fr;gap:13px 15px;margin-top:1
 
   <section class="card">
     <h2>备份和导出</h2>
-    <p class="hint">数据只存在这台手机/电脑的浏览器里，不自动同步。手机和公司电脑之间转移：先在这里导出备份文件，传到另一台设备后用「导入备份恢复」。备份不含 PDF 原件，PDF 请自己另存。导出 Excel 可在公司电脑直接打开查看。</p>
+    <p class="hint">数据只存在这台手机/电脑的浏览器里，不自动同步。手机和公司电脑之间转移：先在这里导出备份文件，传到另一台设备后用「导入备份恢复」。备份不含 PDF 原件，PDF 请自己另存。导出 Excel 可在公司电脑直接打开查看。粘贴多家商铺文本导入请用页面上方的「📥 粘贴文本批量导入商铺」，这里的导入只认本页面导出的备份文件。</p>
     <div class="toolbar" style="margin:0">
       <button class="btn small" id="btnExcel2" type="button">导出 Excel（多表 .xlsx）</button>
       <button class="btn small" id="btnBackup" type="button">导出备份文件</button>
-      <button class="btn small" id="btnImport" type="button">导入备份恢复</button>
+      <button class="btn small" id="btnImport" type="button">导入备份恢复（备份文件）</button>
       <input type="file" id="importInput" accept=".json,application/json" hidden>
       <button class="btn small" id="btnCsv" type="button">导出商铺一览 CSV</button>
       <button class="btn small" id="btnPayCsv" type="button">导出收款/发票记录</button>
@@ -1838,7 +1872,9 @@ function parseWatchLine(line){
 }
 function parseWatchText(text){
   var items = [], seen = {};
-  String(text || "").split(/\n/).forEach(function(line){
+  String(text || "")
+    .split(/\n|；(?=(?:到期续租预警|涨租时间|扣点报表催收|欠款风险|合同笔误更正|保证金补足|车位收费确认|付款发票核对|物业费确认|数据待补|其他关注)\s*[|｜:：])/)
+    .forEach(function(line){
     var item = parseWatchLine(line);
     if(!item) return;
     var key = item.category + "|" + item.text + "|" + item.dueDate;
@@ -2503,7 +2539,7 @@ function renderReminders(payReminders, otherReminders, dueSoonRent, dueSoonPrope
   if(!contracts.length){
     box.innerHTML = '<div class="empty">还没有合同。添加之后，这里会按每份合同约定的应收日提醒你收钱。' +
       '<ol><li>把合同 PDF 发到聊天里给聪明蛋扫描整理</li>' +
-      '<li>点上面「添加商铺合同」，把整理结果粘贴导入，核对保存</li>' +
+      '<li>把整理结果粘贴到页面上方「粘贴文本批量导入商铺」，识别预览后确认保存；只有一家也可以点「手动添加一家」</li>' +
       '<li>到应收日这里会提醒；点「导出日历提醒」导入手机日历，手机会自己响</li></ol></div>';
     box2.innerHTML = "";
     return;
@@ -2620,7 +2656,7 @@ function renderReminders(payReminders, otherReminders, dueSoonRent, dueSoonPrope
 function renderReportReminders(list){
   var box = $("reportReminders");
   if(!contracts.length){
-    box.innerHTML = '<div class="empty">还没有合同。先添加商铺合同，再把每月的营业收入表格或 PDF 上传到上面识别。</div>';
+    box.innerHTML = '<div class="empty">还没有合同。先用页面上方「粘贴文本批量导入商铺」导入，或点「手动添加一家」，再把每月的营业收入表格或 PDF 上传到上面识别。</div>';
     return;
   }
   var anyCycle = contracts.some(function(c){ return !!c.reportCycle; });
@@ -2852,7 +2888,7 @@ function renderShops(){
   });
 
   if(!contracts.length){
-    box.innerHTML = '<div class="empty">还没有商铺。点上面「添加商铺合同」，把第一份合同录进来。</div>';
+    box.innerHTML = '<div class="empty">还没有商铺。把多家商铺文本粘贴到页面上方「粘贴文本批量导入商铺」导入，或点「手动添加一家」录入第一份合同。</div>';
     return;
   }
   if(!list.length){
@@ -4836,6 +4872,7 @@ var EXTRACT_TEMPLATE = [
   "提前付款：（提前一个月/提前半个月/提前多少天）",
   "每期付款日：（如每月5号前，没有固定日子写无）",
   "付款约定原文：",
+  "欠款状态：（截至今天还欠多少，逐项写清：哪几个月租金多少元未收、物业费多少元未收、合计欠多少元；没有欠款写无欠款、已收清）",
   "物业费单价：（如10元/平方米/月）",
   "物业费起始月：（如2026-03；按起租日推时从这个月往后推半年一收，自然半年时写物业费开始月份）",
   "物业费付款周期：（每半年一付等）",
@@ -4877,29 +4914,32 @@ $("btnTemplate").addEventListener("click", function(){
 });
 
 var LABEL_MAP = [
-  [/^(商铺名称|店铺名称|商铺|店铺)$/, "shop"],
+  [/^(商铺名称|店铺名称|商铺|店铺|铺位|房号|门牌)$/, "shop"],
   [/^(商铺地址|店铺地址|地址|坐落|房屋坐落)$/, "address"],
-  [/^(承租方|承租人|乙方|租客)$/, "tenant"],
+  [/^(承租方|承租人|乙方|租客|租户|承租方名称|租客名称)$/, "tenant"],
   [/^(承租方电话|乙方电话|租客电话|联系电话|联系方式|电话)$/, "tenantPhone"],
   [/^(出租方|出租人|甲方)$/, "landlord"],
-  [/^(面积|建筑面积|使用面积)$/, "area"],
+  [/^(面积|建筑面积|使用面积|租赁面积)$/, "area"],
   [/^(经营用途|租赁用途|用途)$/, "useFor"],
-  [/^(合同签订日|签订日期)$/, "signingDate"],
-  [/^(合同约定起租日|合同开始日期|开始日期|租赁开始)$/, "contractStartDate"],
-  [/^(实际交付日|交付日期)$/, "deliveryDate"],
-  [/^(租金起算日|起租日期|起始日期)$/, "start"],
-  [/^(合同到期日期|到期日期|结束日期|租赁结束|终止日期)$/, "end"],
+  [/^(合同签订日|签订日期|签约日期|签订时间)$/, "signingDate"],
+  [/^(租期|租赁期限|合同租期|合同期限|租赁期|起止日期|合同起止日期)$/, "termText"],
+  [/^(合同约定起租日|合同开始日期|开始日期|租赁开始|合同起租日|租期开始|起租日)$/, "contractStartDate"],
+  [/^(实际交付日|交付日期|交付时间|实际交付)$/, "deliveryDate"],
+  [/^(租金起算日|起租日期|起始日期|租金起算|租金起收日|起收日|计租起始日|计租日)$/, "start"],
+  [/^(合同到期日期|到期日期|结束日期|租赁结束|终止日期|到期日|租期结束|合同到期)$/, "end"],
   [/^(免租期)$/, "freeRent"],
   [/^(免租期开始|免租开始|免租期起)$/, "freeRentFrom"],
   [/^(免租期结束|免租结束|免租期止)$/, "freeRentTo"],
-  [/^(日租金单价|日租金|每日租金单价)$/, "dailyRateText"],
+  [/^(日租金单价|日租金|每日租金单价|租金单价|当前单价|现行单价|现单价|单价)$/, "dailyRateText"],
   [/^(保证金金额|押金|保证金|履约保证金)$/, "deposit"],
   [/^(保证金倍数)$/, "depositMonths"],
+  [/^(保证金已收|已收保证金|保证金实收|保证金已收金额|押金已收)$/, "depositReceived"],
   [/^(保证金退还条件|退还条件)$/, "depositRefundTerms"],
   [/^(保证金扣款情形|扣款情形)$/, "depositDeductionCases"],
   [/^(保证金扣款记录|扣款记录)$/, "depositDeductions"],
   [/^(阶梯租金变化时保证金是否补足差额|保证金是否补足|保证金补足)$/, "depositTopUpText"],
-  [/^(起始月租金|月租金|每月租金)$/, "rentAmountMonth"],
+  [/^(起始月租金|月租金|每月租金|当前月租金|现月租金)$/, "rentAmountMonth"],
+  [/^(季度租金|每季租金|每季度租金|季租金)$/, "rentAmountQuarter"],
   [/^(年租金|每年租金)$/, "rentAmountYear"],
   [/^(租金递增|递增|年递增)$/, "increasePct"],
   [/^(阶梯租金|租金阶梯|分段租金|阶梯租金表)$/, "rentSteps"],
@@ -4910,6 +4950,7 @@ var LABEL_MAP = [
   [/^(付款约定原文|付款约定|支付约定)$/, "payNote"],
   [/^(物业费单价)$/, "propertyUnitPriceText"],
   [/^(物业费月金额|每月物业费)$/, "propertyMonthly"],
+  [/^(物业费|半年物业费|物业费半年|每半年物业费)$/, "propertyText"],
   [/^(物业费起始月|物业起始月|物业费开始月份)$/, "propertyStartMonthText"],
   [/^(物业费付款周期)$/, "propertyCycleText"],
   [/^(物业费提前付款|物业费提前)$/, "propertyAdvanceText"],
@@ -4919,6 +4960,8 @@ var LABEL_MAP = [
   [/^(报表逾期或不报违约责任|不报违约责任|报表违约责任)$/, "reportBreach"],
   [/^(扣点触发门槛|扣点门槛|触发门槛)$/, "percentageThresholdText"],
   [/^(扣点比例|抽成比例)$/, "percentageRate"],
+  [/^(扣点|扣点条款|营业额扣点|抽成)$/, "percentageText"],
+  [/^(营业报表|报表|报表要求)$/, "reportText"],
   [/^(扣点计算方式|扣点方式|抽成方式)$/, "percentageMethodText"],
   [/^(违约责任|违约)$/, "breach"],
   [/^(逾期滞纳金计算|滞纳金计算|滞纳金)$/, "lateFee"],
@@ -4934,7 +4977,9 @@ var LABEL_MAP = [
   [/^(保险)$/, "insurance"],
   [/^(消防和证照|消防|证照)$/, "fireLicense"],
   [/^(条款清单|违约条款清单)$/, "clauseList"],
-  [/^(管理关注事项登记|管理关注事项|管理关注|关注事项登记|关注事项)$/, "watchList"],
+  [/^(管理关注事项登记|管理关注事项|管理关注|关注事项登记|关注事项|管理者关注|需要关注|关注点)$/, "watchList"],
+  [/^(欠款状态|欠款登记|欠款明细|当前欠款|欠款情况|欠款|待收情况|待收登记|收款状态|未收情况|未收登记|应收未收|当前待收|本月待收)$/, "arrearsText"],
+  [/^(下一笔收款|下次收款|下一期收款|下笔收款)$/, "nextPayText"],
   [/^(备注\/特殊约定|备注|特殊约定)$/, "remarks"],
   [/^(其他注意事项|注意事项|其他)$/, "otherNotes"]
 ];
@@ -4974,19 +5019,40 @@ function applyCycle(out, text){
 function normalizeImported(raw){
   var out = {};
   Object.keys(raw).forEach(function(k){
+    if(k === "arrearsText" || k === "arrears" || k === "nextPayText"){
+      var av = String(raw[k] == null ? "" : raw[k]).trim();
+      if(av) out[k === "arrears" ? "arrearsText" : k] =
+        (out[k === "arrears" ? "arrearsText" : k] ? out[k === "arrears" ? "arrearsText" : k] + "\n" : "") + av;
+      return;
+    }
     var v = cleanVal(raw[k]);
     if(v === "") return;
     if(k === "rentAmountMonth"){ out.rentAmount = toAmount(v); out.rentType = "month"; }
     else if(k === "rentAmountYear"){ out.rentAmount = toAmount(v); out.rentType = "year"; }
+    else if(k === "rentAmountQuarter"){
+      var qa = parseFloat(toAmount(v)); if(qa) { out.rentAmount = String(Math.round(qa / 3 * 100) / 100); out.rentType = "month"; }
+    }
+    else if(k === "termText"){
+      var tdates = [], tm, tre = /(\d{4})\s*[-年\/.]\s*(\d{1,2})\s*[-月\/.]\s*(\d{1,2})/g;
+      while((tm = tre.exec(v))) tdates.push(tm[1] + "-" + pad2(+tm[2]) + "-" + pad2(+tm[3]));
+      if(tdates.length >= 2){ out.contractStartDate = out.contractStartDate || tdates[0]; out.end = out.end || tdates[1]; }
+      else if(tdates.length === 1 && /到期|结束|至/.test(v)) out.end = out.end || tdates[0];
+      else if(tdates.length === 1) out.contractStartDate = out.contractStartDate || tdates[0];
+    }
+    else if(k === "depositReceived"){ out.depositReceived = toAmount(v); }
     else if(["start","end","signingDate","contractStartDate","deliveryDate","freeRentFrom","freeRentTo"].indexOf(k) >= 0){ out[k] = toIsoDate(v); }
-    else if(k === "dailyRateText"){ out.dailyRate = toAmount(v); }
+    else if(k === "dailyRateText"){
+      if(/\/\s*月|元\s*\/\s*(?:平方米|㎡)\s*\/\s*月/.test(v) && !/\/\s*天/.test(v)){
+        out.propertyUnitPrice = toAmount(v); out.propertyUnit = "perSqmMonth";
+      } else out.dailyRate = toAmount(v);
+    }
     else if(k === "deposit" || k === "area"){ out[k] = toAmount(v); }
     else if(k === "increasePct"){
       var m = v.match(/(\d+(?:\.\d+)?)/); if(m) out.increasePct = m[1];
     }
     else if(k === "collectModeText" || k === "collectMode"){
       if(/natural|自然/.test(v)) out.collectMode = "natural";
-      else if(/anchor|起租日|起算日/.test(v)) out.collectMode = "anchor";
+      else if(/anchor|起租日|起算日|实际交付/.test(v)) out.collectMode = "anchor";
     }
     else if(k === "cycleText"){ applyCycle(out, v); }
     else if(k === "advanceText"){ applyAdvance(out, v); }
@@ -5011,6 +5077,22 @@ function normalizeImported(raw){
       else if(/每月|\/月/.test(v)) out.propertyUnit = "monthlyFixed";
     }
     else if(k === "propertyMonthly"){ out.propertyMonthly = toAmount(v); }
+    else if(k === "propertyText"){
+      var pamt = parseFloat(toAmount(v));
+      if((/㎡|平方米/.test(v)) && /\/\s*月/.test(v) && !/半年/.test(v)){
+        out.propertyUnitPrice = toAmount(v); out.propertyUnit = "perSqmMonth";
+      } else if(/半年/.test(v) && pamt){
+        out.propertyMonthly = String(Math.round(pamt / 6 * 100) / 100);
+        out.propertyCycleMonths = out.propertyCycleMonths || "6";
+      } else if(/每月|月物业费/.test(v) && pamt){
+        out.propertyMonthly = String(pamt);
+      } else if(/每年|年物业费/.test(v) && pamt){
+        out.propertyMonthly = String(Math.round(pamt / 12 * 100) / 100);
+      } else if(pamt){
+        out.propertyTextAmount = String(pamt);
+      }
+      if(/承担/.test(v)) out.propertyFee = v;
+    }
     else if(k === "propertyStartMonthText"){
       var pm2 = v.match(/(\d{4})\s*[-年\/.]\s*(\d{1,2})/);
       if(pm2) out.propertyStartMonth = pm2[1] + "-" + pad2(+pm2[2]);
@@ -5035,8 +5117,31 @@ function normalizeImported(raw){
       if(dm) out.reportDueDay = dm[1];
       else if(dd) out.reportDeadlineDays = dd[1];
     }
+    else if(k === "percentageText" || k === "reportText"){
+      if(k === "percentageText"){
+        out.percentageNote = (out.percentageNote ? out.percentageNote + " " : "") + v;
+        var prm = v.match(/(\d+(?:\.\d+)?)\s*%/);
+        if(prm && !out.percentageRate) out.percentageRate = prm[1];
+        var pth = v.match(/营业额[^0-9]{0,8}(\d[\d,]*\.?\d*)\s*(万)?\s*元/);
+        if(pth && parseFloat(pth[1].replace(/,/g, "")) * (pth[2] ? 10000 : 1) >= 1000){
+          out.percentageThreshold = String(parseFloat(pth[1].replace(/,/g, "")) * (pth[2] ? 10000 : 1));
+          out.percentagePeriod = /年营业额|每年|年度/.test(v) ? "yearly" : /季/.test(v) ? "quarterly" : "monthly";
+        }
+        if(/取高|孰高/.test(v)) out.percentageMethod = "higher";
+        else if(/超出|超过部分/.test(v)) out.percentageMethod = "excess";
+        else if(/全部|全额|营业额的/.test(v)) out.percentageMethod = "total";
+      }
+      if(/报表/.test(v) || k === "reportText"){
+        if(/季报|每季度[^。；]{0,8}报表/.test(v)) out.reportCycle = out.reportCycle || "quarterly";
+        else if(/月报|每月[^。；]{0,10}报表|报表[^。；]{0,10}每月/.test(v)) out.reportCycle = out.reportCycle || "monthly";
+        var rdm = v.match(/(?:次月|每月|次季首月)\s*(\d{1,2})\s*[号日]前/);
+        if(rdm && !out.reportDueDay) out.reportDueDay = rdm[1];
+        if(k === "reportText" && !out.reportObligation) out.reportObligation = v;
+      }
+    }
     else if(k === "percentageThresholdText"){
       out.percentageThreshold = toAmount(v);
+      if(num(out.percentageThreshold) < 1000) delete out.percentageThreshold;
       out.percentagePeriod = /季/.test(v) ? "quarterly" : /年/.test(v) && !/每月|月营业/.test(v) ? "yearly" : "monthly";
       out.percentageNote = (out.percentageNote ? out.percentageNote + " " : "") + v;
     }
@@ -5072,6 +5177,14 @@ function parseLabeledText(text){
   var lines = String(text).split(/\n/);
   var raw = {}, currentKey = null;
   lines.forEach(function(line){
+    var bm = line.match(/^\s*【\s*(欠款状态|欠款登记|欠款明细|管理关注事项|管理关注|关注事项|注意事项|其他注意事项|备注|条款清单)\s*】\s*[:：]?\s*(.*)$/);
+    if(bm){
+      currentKey = /欠款/.test(bm[1]) ? "arrearsText" : /管理关注|关注事项/.test(bm[1]) ? "watchList" :
+        bm[1] === "条款清单" ? "clauseList" : bm[1] === "备注" ? "remarks" : "otherNotes";
+      if(bm[2] && bm[2].trim())
+        raw[currentKey] = (raw[currentKey] ? raw[currentKey] + "\n" : "") + bm[2].trim();
+      return;
+    }
     var wm = line.match(/^\s*(?:[-*·•]\s*)?(?:\[管理关注\]|管理关注事项登记|管理关注事项|管理关注|关注事项登记|关注事项)\s*(?:[-—:：]\s*)?(.*)$/);
     if(wm && !/^(登记|事项登记)$/.test((wm[1] || "").trim())){
       currentKey = "watchList";
@@ -5080,7 +5193,7 @@ function parseLabeledText(text){
         raw.watchList = (raw.watchList ? raw.watchList + "\n" : "") + wrest;
       return;
     }
-    var m = line.match(/^\s*(?:[-*·\d]+\s*[.、]?\s*)?([^：:\n]{2,20})\s*[：:]\s*(.*)$/);
+    var m = line.match(/^\s*(?:[-*·\d]+\s*[.、]?\s*)?([^：:\n]{2,20})\s*[：:=＝]\s*(.*)$/);
     var matched = null;
     if(m){
       var label = m[1].trim().replace(/\s+/g, "");
@@ -5088,11 +5201,17 @@ function parseLabeledText(text){
         if(LABEL_MAP[i][0].test(label)){ matched = LABEL_MAP[i][1]; break; }
       }
     }
-    if(matched){
+    var majorKeys = ["shop","tenant","start","end","watchList","arrearsText","remarks","otherNotes","clauseList"];
+    if(matched && (currentKey === "arrearsText" || currentKey === "watchList") &&
+       majorKeys.indexOf(matched) < 0 &&
+       (/^\s*[-*·•]/.test(line) || /未收|欠款|欠租|还欠/.test(line) ||
+        WATCH_CATEGORIES.some(function(cat){ return line.indexOf(cat) >= 0; }))){
+      raw[currentKey] = (raw[currentKey] ? raw[currentKey] + "\n" : "") + line.trim();
+    } else if(matched){
       currentKey = matched;
       raw[currentKey] = (raw[currentKey] ? raw[currentKey] + "\n" : "") + m[2].trim();
     } else if(currentKey && line.trim()){
-      raw[currentKey] += "\n" + line.trim();
+      raw[currentKey] = (raw[currentKey] ? raw[currentKey] + "\n" : "") + line.trim();
     }
   });
   return raw;
@@ -5217,6 +5336,22 @@ function importTextToForm(text){
   var progress = $("importProgress");
   text = String(text || "").trim();
   if(!text){ progress.textContent = "先把聪明蛋整理好的条款粘贴到上面。"; return; }
+  var bulkBlocks = splitBulkBlocks(text);
+  var shopBlocks = bulkBlocks.filter(function(b){
+    return /商铺名称|店铺名称/.test(b.text) || (b.heading && /栋|室|SPA|店|铺/.test(b.heading));
+  });
+  var isJsonArray = false;
+  if(text.charAt(0) === "["){
+    try{ var parsedArr = JSON.parse(text); isJsonArray = Array.isArray(parsedArr) && parsedArr.length > 1; }
+    catch(e){ isJsonArray = false; }
+  }
+  if(shopBlocks.length > 1 || isJsonArray){
+    $("bulkPasteText").value = text;
+    progress.textContent = "检测到这是多家商铺的文本，已转到页面上方的「粘贴文本批量导入商铺」，核对预览后确认保存。";
+    $("bulkImportCard").scrollIntoView({behavior: "smooth", block: "start"});
+    previewBulkImport();
+    return;
+  }
   var parsed = null;
 
   if(text.charAt(0) === "{" || text.charAt(0) === "["){
@@ -5324,12 +5459,49 @@ function mapJsonKeys(obj){
     propertyAdvanceMonths:"propertyAdvanceMonths", propertyAdvanceDays:"propertyAdvanceDays",
     propertyPayDay:"propertyPayDay", otherNotes:"otherNotes",
     watchItems:"watchList", watchList:"watchList", managementWatch:"watchList",
-    managementNotes:"watchList", attentionItems:"watchList"
+    managementNotes:"watchList", attentionItems:"watchList",
+    signingDate:"signingDate", contractStartDate:"contractStartDate", deliveryDate:"deliveryDate",
+    remarks:"remarks", depositReceived:"depositReceived", rentStages:"rentSteps",
+    arrears:"arrearsText", arrearsText:"arrearsText", arrearsStatus:"arrearsText",
+    debt:"arrearsText", outstanding:"arrearsText"
   };
   var raw = {};
   Object.keys(obj).forEach(function(k){
     var v = obj[k];
-    if(map[k] === "watchList" && Array.isArray(v)){
+    var mappedKey = map[k];
+    if(!mappedKey){
+      var labelKey = k.replace(/\s+/g, "");
+      for(var li = 0; li < LABEL_MAP.length; li++){
+        if(LABEL_MAP[li][0].test(labelKey)){ mappedKey = LABEL_MAP[li][1]; break; }
+      }
+    }
+    if(mappedKey === "arrearsText" && v && typeof v === "object" && !Array.isArray(v)){
+      var parts = [];
+      if(v.rent) parts.push("租金" + v.rent + "元未收");
+      if(v.property) parts.push("物业费" + v.property + "元未收");
+      (v.items || v.details || []).forEach(function(it){
+        if(it && typeof it === "object")
+          parts.push((it.kind === "property" ? "物业费" : "租金") +
+            (it.period || it.month || "") + (it.amount || it.remaining || "") + "元未收");
+        else if(it) parts.push(String(it));
+      });
+      if(v.total && !parts.length) parts.push("合计欠" + v.total + "元");
+      else if(v.total) parts.push("合计欠" + v.total + "元");
+      if(v.note) parts.push(String(v.note));
+      if(v.none || v.cleared) parts.push("无欠款，已收清");
+      v = parts.join("；");
+    }
+    if(k === "rentStages" && Array.isArray(v)){
+      v = v.map(function(item){
+        if(item && typeof item === "object"){
+          var range = (item.from || item.start || "") + " 至 " + (item.to || item.end || "");
+          return item.daily ? range + " " + item.daily + "元/天/平方米"
+            : range + " 每月" + (item.monthly || item.rent || item.amount || "") + "元";
+        }
+        return String(item);
+      }).join("\n");
+    }
+    if(mappedKey === "watchList" && Array.isArray(v)){
       v = v.map(function(item){
         if(item && typeof item === "object"){
           var lv = item.level === "high" ? "紧急" : item.level === "low" ? "一般" :
@@ -5349,7 +5521,7 @@ function mapJsonKeys(obj){
         return String(item);
       }).join("\n");
     }
-    raw[map[k] || k] = v == null ? "" : String(v);
+    raw[mappedKey || k] = v == null ? "" : String(v);
   });
   if(raw.cycleMonths){
     var cm = {"1":"每月一付","3":"每季度一付","6":"每半年一付","12":"每年一付"}[raw.cycleMonths];
@@ -5368,6 +5540,842 @@ $("textInput").addEventListener("change", function(ev){
     $("pasteText").value = txt;
     importTextToForm(txt);
   }).catch(function(){ toast("读取文件失败，请把内容粘贴到文本框"); });
+});
+
+
+/* ---------- 粘贴文本批量导入多家商铺（识别预览后确认保存） ---------- */
+var bulkPreviewData = null;
+var BULK_TEMPLATE = [
+"把下面格式里的示例换成真实数据，一家商铺一段，几家就复制几段，整段粘贴到页面上方的「粘贴文本批量导入商铺」里。",
+"没有的项目写“无”，不要编造；日期写成 2026-01-01 这种格式。",
+"",
+"【商铺一】",
+"商铺名称：示例商铺一（1栋101室）",
+"承租方：示例租客一",
+"面积：120㎡",
+"经营用途：零售",
+"合同签订日：2025-12-01",
+"实际交付日：2026-01-01",
+"租金起算日：2026-03-01",
+"合同到期日期：2030-12-31",
+"免租期：2026-01-01至2026-02-28",
+"阶梯租金：",
+"2026-03-01 至 2028-02-29 2.0元/天/平方米",
+"2028-03-01 至 2030-12-31 2.1元/天/平方米",
+"收款节奏：按起租日推季度提前1个月收",
+"付款周期：每季度一付",
+"物业费单价：10元/平方米/月",
+"物业费起始月：2026-01",
+"物业费付款周期：每半年一付",
+"保证金金额：14,400元",
+"扣点：月营业额的6%，每月5号前交营业报表",
+"欠款状态：无欠款，已收清",
+"管理关注：",
+"扣点报表催收|每月5号前催营业报表，核对是否达到扣点门槛||重要",
+"到期续租预警|到期前提前谈续租或退租|2030-08-31|重要",
+"",
+"【商铺二】",
+"商铺名称：示例商铺二（2栋201室）",
+"承租方：示例租客二",
+"面积：200㎡",
+"租金起算日：2025-01-01",
+"合同到期日期：2029-12-31",
+"日租金单价：2.5元/天/平方米",
+"收款节奏：自然季度加自然半年物业费（12月收次年1-3月租金和上半年物业费）",
+"物业费：半年12,000元",
+"保证金金额：30,000元",
+"欠款状态：12月租金15,500元未收，2027年1-3月租金45,000元未收，2027年1-6月物业费12,000元未收，合计欠72,500元",
+"管理关注：",
+"欠款风险|对方经营不好先按月付，欠款仍按合同口径登记，实收多少销多少||紧急",
+"涨租时间|2027年4月1日起单价涨到2.63元/天/平方米，收款按新单价|2027-04-01|重要"
+].join("\n");
+
+function bulkNormName(s){ return String(s || "").replace(/\s+/g, "").toLowerCase();}
+function bulkCleanHeading(h){
+return String(h || "")
+.replace(/^(?:商铺|店铺)\s*[一二三四五六七八九十\d]+\s*[:：、.．-]?\s*/, "")
+.replace(/^第[一二三四五六七八九十\d]+家\s*[:：、.．-]?\s*/, "")
+.replace(/^\d+\s*[.、)]\s*/, "")
+.replace(/\*\*/g, "").trim();
+}
+function parseBulkTable(text){
+var lines = String(text).split(/\n/);
+var headerIdx = -1, headers = null;
+for(var i = 0; i < lines.length; i++){
+var line = lines[i];
+if(line.indexOf("|") < 0 && line.indexOf("\t") < 0) continue;
+var cells = line.split(line.indexOf("\t") >= 0 && line.indexOf("|") < 0? "\t": "|")
+.map(function(c){ return c.replace(/\*\*/g, "").trim();})
+.filter(function(c, idx, arr){ return!(idx === 0 && c === "") &&!(idx === arr.length - 1 && c === "");});
+var joined = cells.join(" ");
+if(/商铺|店铺/.test(joined) && /承租方|租客|面积|租期|到期|租金/.test(joined) && cells.length >= 3){
+headerIdx = i; headers = cells; break;
+}
+}
+if(headerIdx < 0) return null;
+var blocks = [];
+for(var r = headerIdx + 1; r < lines.length; r++){
+var row = lines[r];
+if(row.indexOf("|") < 0 && row.indexOf("\t") < 0) continue;
+if(/^\s*\|?[\s:|-]+\|?\s*$/.test(row)) continue;
+var vals = row.split(row.indexOf("\t") >= 0 && row.indexOf("|") < 0? "\t": "|")
+.map(function(c){ return c.trim();});
+if(vals.length && vals[0] === "") vals.shift();
+if(vals.length && vals[vals.length - 1] === "") vals.pop();
+if(vals.filter(Boolean).length < 2) continue;
+var labeled = headers.map(function(h, idx){
+return vals[idx]? h + "：" + vals[idx].replace(/<br\s*\/?>/gi, "\n"): "";
+}).filter(Boolean).join("\n");
+blocks.push({heading: "", text: labeled});
+}
+return blocks.length? blocks: null;
+}
+function splitBulkBlocks(text){
+var tableBlocks = parseBulkTable(text);
+if(tableBlocks) return tableBlocks;
+var blocks = [], cur = null;
+function startBlock(heading){
+cur = {heading: heading || "", lines: []};
+blocks.push(cur);
+}
+function curHasContent(){ return cur && (cur.heading || cur.lines.join("").trim());}
+startBlock("");
+String(text).split(/\n/).forEach(function(line){
+var t = line.trim();
+if(/^(---+|\*\*\*+|===+|___+)$/.test(t)){
+if(curHasContent()) startBlock("");
+return;
+}
+var heading = null;
+var hm = t.match(/^#{1,3}\s+(.+)$/);
+if(hm) heading = hm[1].trim();
+if(heading == null){
+var bm = t.match(/^\u3010([^\u3011]+)\u3011\s*[:：]?\s*(.*)$/);
+if(bm) heading = (bm[2] && bm[2].trim())? bm[2].trim(): bm[1].trim();
+}
+if(heading == null){
+var nm = t.match(/^(?:第[一二三四五六七八九十\d]+家|商铺[一二三四五六七八九十\d]+)\s*[:：]\s*(.*)$/);
+if(nm) heading = nm[1].trim();
+}
+if(heading == null){
+var boldM = t.match(/^\*\*(.+)\*\*$/);
+if(boldM && !/[:：]/.test(boldM[1])) heading = boldM[1].trim();
+}
+if(heading == null){
+var numM = t.match(/^(?:[一二三四五六七八九十]+|\d+)\s*[、.．)]\s*(.+)$/);
+if(numM && /栋|室|SPA|店|铺|公司/.test(numM[1]) && !/租金|物业费|欠款|管理关注|到期|报表/.test(numM[1]))
+heading = numM[1].trim();
+}
+if(heading!= null){
+if(/管理关注|关注事项|欠款状态|欠款登记|欠款明细|注意事项|条款清单/.test(heading) &&
+!/栋|室|SPA|店|铺/.test(heading)){
+cur.lines.push(line);
+return;
+}
+if(curHasContent()) startBlock(heading);
+else cur.heading = heading;
+return;
+}
+var shopLabelRe = /^\s*(?:[-*·•]\s*)?(?:商铺名称|店铺名称)\s*[:：=＝]/;
+var tenantLabelRe = /^\s*(?:[-*·•]\s*)?(?:承租方|承租人|租户)\s*[:：=＝]/;
+if(shopLabelRe.test(line) && cur.lines.some(function(l){ return shopLabelRe.test(l);}))
+startBlock("");
+else if(tenantLabelRe.test(line) &&
+cur.lines.some(function(l){ return tenantLabelRe.test(l);}) &&
+cur.lines.some(function(l){ return shopLabelRe.test(l) || /租金起算日|合同到期/.test(l);}))
+startBlock("");
+cur.lines.push(line);
+});
+return blocks.map(function(b){
+return {heading: b.heading, text: b.lines.join("\n")};
+}).filter(function(b){ return b.text.trim() || b.heading;});
+}
+function bulkInferYear(month){
+var t = today(), diff = month - (t.getMonth() + 1);
+return t.getFullYear() + (diff < -6? 1: diff > 6? -1: 0);
+}
+function bulkHintMonths(seg){
+var out = [], m;
+function addRange(y1, m1, y2, m2){
+var cur = new Date(y1, m1 - 1, 1), end = new Date(y2, m2 - 1, 1), guard = 0;
+while(cur <= end && guard < 14){
+out.push(cur.getFullYear() + "-" + pad2(cur.getMonth() + 1));
+cur = addMonths(cur, 1); guard++;
+}
+}
+if((m = seg.match(/(\d{4})\s*年\s*(\d{1,2})\s*月?\s*(?:至|到|-|—|~)\s*(?:(\d{4})\s*年\s*)?(\d{1,2})\s*月/))){
+var y1 = +m[1], mo1 = +m[2];
+addRange(y1, mo1, m[3]? +m[3]: (+m[4] < mo1? y1 + 1: y1), +m[4]);
+return out;
+}
+if((m = seg.match(/(\d{1,2})\s*(?:-|—|~|至|到)\s*(\d{1,2})\s*月/))){
+var a = +m[1], b = +m[2];
+if(a >= 1 && a <= 12 && b >= 1 && b <= 12){
+var yy = bulkInferYear(a);
+addRange(yy, a, b < a? yy + 1: yy, b);
+return out;
+}
+}
+if((m = seg.match(/(\d{4})\s*[-年\/\.]\s*(\d{1,2})\s*(?:月|[-日\/\.]\d{1,2})/))){
+out.push(m[1] + "-" + pad2(+m[2]));
+return out;
+}
+if((m = seg.match(/(?:^|[^\d])(\d{1,2})\s*月/))){
+var mm = +m[1];
+if(mm >= 1 && mm <= 12) out.push(bulkInferYear(mm) + "-" + pad2(mm));
+}
+return out;
+}
+function parseBulkArrears(blockText, arrearsText){
+var cand = [], seenLine = {}, inWatch = false;
+function pushLine(t){
+t = String(t || "").trim();
+if(!t) return;
+var key = t.replace(/^(?:[-*·•]\s*)?(?:欠款状态|欠款登记|欠款明细|当前欠款|欠款情况|待收情况|收款状态|未收情况)\s*[:：]\s*/, "");
+if(seenLine[key]) return;
+seenLine[key] = true; cand.push(t);
+}
+String(arrearsText || "").split(/\n/).forEach(pushLine);
+String(blockText || "").split(/\n/).forEach(function(line){
+var t = line.trim();
+if(!t) return;
+if(/管理关注|关注事项/.test(t) && (/[:：]/.test(t) || /^【/.test(t)) &&
+!/欠款状态|欠款登记/.test(t)){ inWatch = true; return;}
+if(inWatch && /^(?:[-*·•]\s*)?(?:欠款状态|欠款登记|欠款明细|备注|其他注意事项|注意事项|条款清单)\s*[:：]/.test(t))
+inWatch = false;
+if(inWatch) return;
+if(/^(?:[-*·•]\s*)?(?:到期续租预警|涨租时间|扣点报表催收|欠款风险|合同笔误更正|保证金补足|车位收费确认|付款发票核对|物业费确认|数据待补|其他关注)\s*[|｜]/.test(t)) return;
+if(/欠款|欠租|欠费|未收到|没收到|未收|待收|尚欠|还欠|应收未收/.test(t)) pushLine(t);
+});
+var mentioned = cand.length > 0;
+var none = mentioned &&
+/无欠款|没有欠款|欠款\s*[:：]?\s*无|已收清|全部收清|无待收|没有待收|不欠款/.test(cand.join("\n"));
+var entries = [], total = null, lastKind = null;
+cand.forEach(function(line){
+line.split(/[。；;]/).forEach(function(seg0){
+seg0.split(/[、+＋]/).forEach(function(seg){
+seg = seg.trim();
+if(!seg) return;
+if(/保证金|押金/.test(seg) &&!/租金|房租|物业费/.test(seg)) return;
+if(/已收|收清|已收到/.test(seg) && !/未收|没收到|未收到|还欠|尚欠/.test(seg)) return;
+var amounts = [], am, re = /(\d[\d,]*\.?\d*)\s*(万)?\s*(元)?/g;
+while((am = re.exec(seg))){
+var val = parseFloat(am[1].replace(/,/g, "")) * (am[2]? 10000: 1);
+var afterCh = seg.slice(am.index + am[0].length, am.index + am[0].length + 3);
+var beforeCh = seg.slice(Math.max(0, am.index - 2), am.index);
+if(/^\s*(?:年|月|日|%|㎡|平方米|个月|天|号)/.test(afterCh)) continue;
+if(/[年月\-\/]$/.test(beforeCh) && !am[3] && am[1].indexOf(",") < 0 && !/\.\d/.test(am[1])) continue;
+if(!am[3] &&!am[2] && am[1].indexOf(",") < 0 &&!/\.\d{2}$/.test(am[1]) && val < 1000) continue;
+if(val < 100 &&!am[3]) continue;
+amounts.push({amt: val, idx: am.index, len: am[0].length});
+}
+if(!amounts.length){
+if(/未收|没收到|未收到|欠/.test(seg) && /租金|房租|物业费/.test(seg) &&
+!/无欠款|已收清|没有欠款/.test(seg)){
+entries.push({
+kind: /物业费/.test(seg) &&!/租金|房租/.test(seg)? "property": "rent",
+amount: null, hints: bulkHintMonths(seg), raw: seg
+});
+}
+return;
+}
+amounts.forEach(function(a){
+var before = seg.slice(Math.max(0, a.idx - 28), a.idx);
+var after = seg.slice(a.idx + a.len, a.idx + a.len + 28);
+if(/保证金|押金/.test(before.slice(-12))) return;
+if(/(?:已收|实收|收到)\s*[:：]?\s*$/.test(before) &&
+!/(?:没|未)收到\s*[:：]?\s*$/.test(before)) return;
+var kind = null;
+var ki = Math.max(before.lastIndexOf("物业"), before.lastIndexOf("租金"), before.lastIndexOf("房租"));
+if(ki >= 0) kind = before.slice(ki, ki + 2) === "物业"? "property": "rent";
+if(!kind && /^\s*(?:的)?\s*(物业费|租金|房租)/.test(after))
+kind = /物业/.test(after.slice(0, 8))? "property": "rent";
+var isTotal = (/合计|总计|共欠|总欠款|一共欠|总共欠/.test(before.slice(-14)) &&
+!/(?:租金|房租|物业费)合计\s*欠?\s*$/.test(before)) ||
+(!kind && /欠款|欠|待收|未收/.test(before));
+if(isTotal){ total = Math.max(total || 0, a.amt); return;}
+if(!kind) kind = lastKind;
+if(!kind){ total = Math.max(total || 0, a.amt); return;}
+lastKind = kind;
+var win = seg.slice(Math.max(0, a.idx - 28), a.idx + a.len + 28);
+var hints = bulkHintMonths(win);
+if(!hints.length) hints = bulkHintMonths(seg);
+entries.push({kind: kind, amount: a.amt, hints: hints, raw: seg});
+});
+});
+});
+});
+var seenEntry = {};
+entries = entries.filter(function(e){
+var key = e.kind + "|" + e.amount + "|" + e.hints.join(",") + "|" + e.raw;
+if(seenEntry[key]) return false;
+seenEntry[key] = true;
+return true;
+});
+var sum = entries.reduce(function(acc, e){ return acc + (e.amount || 0);}, 0);
+var remainder = 0, warnTotal = false;
+if(total!= null){
+if(Math.abs(sum - total) < 0.01) total = null;
+else if(sum > total + 0.01){ warnTotal = true; total = null;}
+else remainder = round2(total - sum);
+}
+if(entries.length) none = false;
+return {mentioned: mentioned, none: none, entries: entries, total: total,
+remainder: remainder, sum: round2(sum), warnTotal: warnTotal, raw: cand.join("\n")};
+}
+function applyBulkArrears(rec, arr, warnings){
+rec.paid = {}; rec.propertyPaid = {}; rec.payments = {}; rec.propertyPayments = {};
+rec.receiptLog = [];
+if(!arr.mentioned){
+markPastPeriodsPaid(rec);
+warnings.push("文本里没写欠款状态，按「本月之前已收清、本月应收未收」登记，请在预览里核对欠款");
+return;
+}
+if(arr.warnTotal)
+warnings.push("欠款明细合计和写的欠款总计对不上，已按明细逐项登记，请核对");
+var periods = [];
+paymentSchedule(rec).forEach(function(p){ periods.push({kind: "rent", p: p});});
+propertySchedule(rec).forEach(function(p){ periods.push({kind: "property", p: p});});
+var alloc = {}, futureAlloc = false;
+function allocKey(x){ return x.kind + "|" + x.p.key;}
+function allocate(kind, amount, hints, raw){
+var left = amount, guard = 0;
+while(left > 0.005 && guard < 12){
+guard++;
+var best = null, bestScore = -1e9;
+periods.forEach(function(x){
+if(kind && x.kind!== kind) return;
+var p = x.p;
+if(p.due > addDays(today(), 45)) return;
+var capacity = p.amount - (alloc[allocKey(x)] || 0);
+if(capacity <= 0.005) return;
+var score = 0;
+if(Math.abs(p.amount - left) < 0.01) score += 100;
+if((p.months || []).some(function(m){ return Math.abs(m.amount - left) < 0.01;})) score += 55;
+if(hints && hints.length){
+var overlap = hints.filter(function(h){
+return (p.months || []).some(function(m){ return m.mKey === h;});
+}).length;
+score += overlap? 40 + overlap * 5: -35;
+}
+score += p.due <= today()? 25: -10;
+score += capacity >= left - 0.01? 10: -5;
+score += Math.max(-20, Math.min(20, daysBetween(today(), p.due) / 30));
+if(score > bestScore){ bestScore = score; best = x;}
+});
+if(!best) break;
+var cap = best.p.amount - (alloc[allocKey(best)] || 0);
+var take = Math.min(cap, left);
+alloc[allocKey(best)] = round2((alloc[allocKey(best)] || 0) + take);
+left = round2(left - take);
+if(best.p.due > today()){
+futureAlloc = true;
+warnings.push("欠款「" + raw + "」对应的一期应收日是 " + fmtDate(best.p.due) +
+"，还没到，已按待收登记");
+}
+}
+if(left > 0.005)
+warnings.push("欠款 " + money(amount) + " 里有 " + money(left) +
+" 没找到对应的应收期，请核对租金/物业费金额、面积和收款节奏");
+return round2(amount - left);
+}
+arr.entries.forEach(function(e){
+if(e.amount == null){
+var cands = periods.filter(function(x){
+return x.kind === e.kind && x.p.due <= today() &&
+(!e.hints.length || e.hints.some(function(h){
+return (x.p.months || []).some(function(m){ return m.mKey === h;});
+}));
+}).sort(function(a, b){ return b.p.due - a.p.due;});
+if(cands.length) alloc[allocKey(cands[0])] = cands[0].p.amount;
+else warnings.push("欠款「" + e.raw + "」没写金额，也没找到对应应收期，请补金额后重新导入");
+} else {
+allocate(e.kind, e.amount, e.hints, e.raw);
+}
+});
+if(arr.remainder > 0.005){
+var leftTotal = arr.remainder, guard2 = 0;
+while(leftTotal > 0.005 && guard2 < 12){
+guard2++;
+var dueCands = periods.filter(function(x){
+return x.p.due <= today() && x.p.amount - (alloc[allocKey(x)] || 0) > 0.005;
+});
+if(!dueCands.length) break;
+var exact = dueCands.filter(function(x){
+return Math.abs(x.p.amount - (alloc[allocKey(x)] || 0) - leftTotal) < 0.01;
+})[0];
+var pick = exact || dueCands.slice().sort(function(a, b){
+if(b.p.due - a.p.due) return b.p.due - a.p.due;
+return b.p.amount - a.p.amount;
+})[0];
+var cap2 = pick.p.amount - (alloc[allocKey(pick)] || 0);
+var take2 = Math.min(cap2, leftTotal);
+alloc[allocKey(pick)] = round2((alloc[allocKey(pick)] || 0) + take2);
+leftTotal = round2(leftTotal - take2);
+}
+if(leftTotal > 0.005)
+warnings.push("欠款总计里还有 " + money(leftTotal) + " 没找到对应的应收期，请核对");
+}
+periods.forEach(function(x){
+var p = x.p, remaining = alloc[allocKey(x)];
+if(p.due <= today()){
+if(remaining == null) remaining = 0;
+var received = round2(p.amount - remaining);
+if(received > 0.005 && remaining > 0.005){
+setCumulativeReceived(rec, x.kind, p, received,
+{date: iso(today()), note: "文本导入登记：本期已收部分，剩余按欠款登记"});
+} else if(received > 0.005){
+if(x.kind === "property") rec.propertyPaid[p.key] = true;
+else rec.paid[p.key] = true;
+}
+} else if(remaining!= null){
+var received2 = round2(p.amount - remaining);
+if(received2 > 0.005)
+setCumulativeReceived(rec, x.kind, p, received2,
+{date: iso(today()), note: "文本导入登记：本期已收部分，剩余按待收登记"});
+}
+});
+var expected = round2(arr.sum + arr.remainder);
+if(!futureAlloc && expected > 0.005){
+var actual = arrearsOf(rec).total;
+if(Math.abs(actual - expected) > 0.01)
+warnings.push("按文本欠款应为 " + money(expected) + "，页面算出的欠款是 " + money(actual) +
+"，请核对面积、单价、收款节奏和欠款明细");
+}
+}
+function finalizeBulkRec(rec, blockText, heading){
+var warnings = [], errors = [];
+var cleanHeading = bulkCleanHeading(heading);
+if(cleanHeading &&!/^(商铺合同管理|导入文本|七家商铺|商铺汇总|汇总|说明|总览)$/.test(cleanHeading)){
+if(!rec.shop) rec.shop = cleanHeading;
+if(!rec.tenant){
+var tenantGuess = cleanHeading.split(/[（(]/)[0].trim();
+if(tenantGuess && tenantGuess!== rec.shop) rec.tenant = tenantGuess;
+}
+}
+if(!rec.shop && rec.address) rec.shop = String(rec.address).slice(0, 18);
+if(!rec.tenant && rec.shop){
+rec.tenant = rec.shop;
+warnings.push("文本里没写承租方，先用商铺名称代替，导入后可在编辑里改");
+}
+if(!rec.area){
+var areaM = String(blockText).match(/(\d+(?:\.\d+)?)\s*(?:㎡|平方米|平米)/);
+if(areaM) rec.area = areaM[1];
+}
+if(!rec.rentSteps){
+var stageLines = String(blockText).split(/\n/).filter(function(l){
+return /\d{4}\s*[-年\/\.]\s*\d{1,2}\s*[-月\/\.]\s*\d{1,2}\s*(?:至|到|—|–|~|-)\s*\d{4}/.test(l) &&
+/元\s*\/\s*天|每月|月租金|元\s*\/\s*(?:㎡|平方米)/.test(l) &&!/未收|欠款/.test(l);
+});
+if(stageLines.length) rec.rentSteps = stageLines.join("\n");
+}
+if(!rec.dailyRate &&!rec.rentSteps){
+var dailyM = String(blockText).match(/(?:单价|日租金)[^0-9]{0,8}(\d+(?:\.\d+)?)\s*元?\s*\/\s*天/) ||
+String(blockText).match(/(\d+(?:\.\d+)?)\s*元\s*\/\s*天\s*\/\s*(?:㎡|平方米)/);
+if(dailyM) rec.dailyRate = dailyM[1];
+}
+if(!rec.collectMode){
+if(/自然季度|自然半年|12\s*月收次年|3\s*月收\s*4\s*(?:到|至|-)\s*6\s*月/.test(blockText))
+rec.collectMode = "natural";
+else if(/按起租日推|按起算日推|起租日往后推|按实际交付[^。；\n]{0,8}收/.test(blockText))
+rec.collectMode = "anchor";
+}
+if(!rec.cycleMonths){
+if(/付款周期[^。；\n]{0,10}每季度|每季度一付|按季付|季付/.test(blockText)) rec.cycleMonths = "3";
+else if(/付款周期[^。；\n]{0,10}每月|每月一付/.test(blockText)) rec.cycleMonths = "1";
+else if(/付款周期[^。；\n]{0,10}半年|每半年一付/.test(blockText)) rec.cycleMonths = "6";
+else rec.cycleMonths = "3";
+}
+if(rec.propertyTextAmount){
+var pamt = num(rec.propertyTextAmount), areaNum = num(rec.area);
+if(!rec.propertyMonthly){
+if(areaNum && Math.abs(pamt - areaNum * 10 * 6) < 1) rec.propertyMonthly = String(areaNum * 10);
+else if(areaNum && Math.abs(pamt - areaNum * 10) < 1) rec.propertyMonthly = String(pamt);
+else if(pamt >= 1000){
+rec.propertyMonthly = String(Math.round(pamt / 6 * 100) / 100);
+warnings.push("物业费金额 " + money(pamt) + " 按半年金额折算月物业费 " +
+money(num(rec.propertyMonthly)) + "，请核对");
+}
+}
+delete rec.propertyTextAmount;
+}
+if(!rec.propertyMonthly &&!rec.propertyUnitPrice){
+var halfM = String(blockText).match(/(?:半年物业费|物业费半年)[^0-9]{0,6}(\d[\d,]*\.?\d*)\s*元/);
+var monthM = String(blockText).match(/(?:每月物业费|物业费每月)[^0-9]{0,6}(\d[\d,]*\.?\d*)\s*元/);
+if(halfM) rec.propertyMonthly = String(Math.round(parseFloat(halfM[1].replace(/,/g, "")) / 6 * 100) / 100);
+else if(monthM) rec.propertyMonthly = monthM[1].replace(/,/g, "");
+}
+if(!rec.percentageRate){
+var pctM = String(blockText).match(/扣点[^。；\n]{0,40}?(\d+(?:\.\d+)?)\s*%/) ||
+String(blockText).match(/营业额(?:的)?\s*(\d+(?:\.\d+)?)\s*%/);
+if(pctM){
+rec.percentageRate = pctM[1];
+if(!rec.percentageNote) rec.percentageNote = pctM[0];
+}
+}
+if(rec.percentageRate &&!rec.reportCycle && /每月[^。；\n]{0,12}报表|月报/.test(blockText))
+rec.reportCycle = "monthly";
+if(rec.reportCycle &&!rec.reportDueDay){
+var dueM = String(blockText).match(/(?:每月|次月)\s*(\d{1,2})\s*[号日]前[^。；\n]{0,12}报表/) ||
+String(blockText).match(/报表[^。；\n]{0,16}(?:每月|次月)\s*(\d{1,2})\s*[号日]前/);
+if(dueM) rec.reportDueDay = dueM[1];
+}
+if(!rec.start && rec.deliveryDate) rec.start = rec.deliveryDate;
+if(!rec.end && rec.start){
+var yearsM = String(blockText).match(/租期\s*(?:为)?\s*(\d+)\s*年/);
+if(yearsM){
+rec.end = iso(addDays(addMonths(parseDate(rec.start), 12 * (+yearsM[1])), -1));
+warnings.push("文本里没写到期日，按租期 " + yearsM[1] + " 年推算到期日为 " + rec.end + "，请核对");
+}
+}
+if(rec.freeRent && (!rec.freeRentFrom ||!rec.freeRentTo)){
+var fdates = [], fm, fre = /(\d{4})\s*[-年\/\.]\s*(\d{1,2})\s*[-月\/\.]\s*(\d{1,2})/g;
+while((fm = fre.exec(rec.freeRent))) fdates.push(fm[1] + "-" + pad2(+fm[2]) + "-" + pad2(+fm[3]));
+if(fdates.length >= 2){ rec.freeRentFrom = rec.freeRentFrom || fdates[0]; rec.freeRentTo = rec.freeRentTo || fdates[1];}
+}
+if(!rec.freeRentFrom && rec.deliveryDate && rec.start && rec.deliveryDate < rec.start &&
+/免租/.test(String(blockText))){
+rec.freeRentFrom = rec.deliveryDate;
+rec.freeRentTo = iso(addDays(parseDate(rec.start), -1));
+if(!rec.freeRent) rec.freeRent = rec.freeRentFrom + "至" + rec.freeRentTo + "免租";
+}
+rec.collectMode = rec.collectMode || "anchor";
+rec.advanceMonths = rec.advanceMonths || "1";
+rec.propertyAdvanceMonths = rec.propertyAdvanceMonths || "1";
+rec.propertyCycleMonths = rec.propertyCycleMonths || "6";
+rec.propertyUnitPrice = rec.propertyUnitPrice || "10";
+rec.propertyUnit = rec.propertyUnit || "perSqmMonth";
+rec.depositMonths = rec.depositMonths || "2";
+rec.rentType = rec.rentType || "month";
+if(!rec.propertyStartMonth){
+var psd = parseDate(rec.deliveryDate) || parseDate(rec.contractStartDate) || parseDate(rec.start);
+if(psd) rec.propertyStartMonth = psd.getFullYear() + "-" + pad2(psd.getMonth() + 1);
+}
+rec.rentStages = parseRentStages(rec.rentSteps, rec.start);
+if(!rec.rentAmount && rec.rentStages.length){
+rec.rentAmount = String(Math.round(stageMonthlyAt(rec.rentStages[0], rec,
+parseDate(rec.start) || today()) * 100) / 100);
+rec.rentType = "month";
+}
+if(!rec.rentAmount && num(rec.dailyRate) && num(rec.area)){
+rec.rentAmount = String(Math.round(num(rec.dailyRate) * num(rec.area) * 30 * 100) / 100);
+rec.rentType = "month";
+}
+if(rec.deposit &&!rec.depositReceived &&
+!/保证金[^。；\n]{0,12}(?:未收|未交|还差|未足额|待补)/.test(String(blockText)))
+rec.depositReceived = rec.deposit;
+rec.watchItems = parseWatchText(rec.watchList || "");
+delete rec.watchList;
+rec.clauses = [];
+if(rec.clauseList){
+rec.clauses = String(rec.clauseList).split(/\n/).map(function(line){
+var parts = line.split("|").map(function(x){ return x.trim();});
+if(parts.length < 2) return null;
+return {category: parts[0], text: parts[1] || "", trigger: parts[2] || "",
+amount: parts[3] || "", ref: parts[4] || "", remindDate: parts[5] || ""};
+}).filter(Boolean);
+delete rec.clauseList;
+}
+if(rec.nextPayText){
+rec.remarks = (rec.remarks? rec.remarks + "；": "") + "下一笔收款：" + rec.nextPayText;
+delete rec.nextPayText;
+}
+rec.reports = rec.reports || {};
+rec.utilitiesRecords = rec.utilitiesRecords || [];
+rec.recon = rec.recon || {};
+if(!rec.shop) errors.push("没识别出商铺名称");
+if(!rec.start) errors.push("没识别出租金起算日");
+if(!rec.end) errors.push("没识别出合同到期日期");
+if(rec.start && rec.end && parseDate(rec.end) <= parseDate(rec.start))
+errors.push("到期日期不晚于起算日，请检查日期");
+if(!rec.rentAmount &&!rec.rentStages.length &&!num(rec.dailyRate))
+errors.push("没识别出租金金额或日单价");
+if(!rec.area &&!rec.propertyMonthly)
+warnings.push("没识别出面积，物业费算不出来，请补面积或物业费月金额");
+var arr = parseBulkArrears(blockText, rec.arrearsText || "");
+delete rec.arrearsText;
+rec._arrearsInfo = arr;
+if(!errors.length){
+applyBulkArrears(rec, arr, warnings);
+if(/报表[^。；\n]{0,10}(?:未交|逾期|没交)/.test(String(blockText))){
+reportPeriods(rec).forEach(function(p){
+if(p.due < addDays(today(), -62) &&!rec.reports[p.key])
+rec.reports[p.key] = {submitted: true, submittedDate: "", revenue: ""};
+});
+} else {
+markPastReportsSubmitted(rec);
+}
+} else {
+rec.paid = {}; rec.propertyPaid = {}; rec.payments = {}; rec.propertyPayments = {};
+rec.receiptLog = [];
+}
+rec._warnings = warnings;
+rec._errors = errors;
+rec._heading = heading || "";
+return rec;
+}
+function bulkMatchExisting(rec){
+var byShopTenant = contracts.filter(function(c){
+return bulkNormName(c.shop) === bulkNormName(rec.shop) &&
+(!rec.tenant ||!c.tenant || bulkNormName(c.tenant) === bulkNormName(rec.tenant));
+})[0];
+if(byShopTenant) return byShopTenant;
+var byShop = contracts.filter(function(c){
+return bulkNormName(c.shop) === bulkNormName(rec.shop);
+})[0];
+if(byShop) return byShop;
+return contracts.filter(function(c){
+return rec.tenant && bulkNormName(c.tenant) === bulkNormName(rec.tenant) &&
+rec.area && c.area && bulkNormName(c.area) === bulkNormName(rec.area);
+})[0] || null;
+}
+function parseBulkImportText(text){
+text = String(text || "").trim();
+if(!text) return {recs: [], discarded: 0};
+if(text.charAt(0) === "{" || text.charAt(0) === "["){
+try{
+var json = JSON.parse(text);
+var arr = Array.isArray(json)? json:
+(json.contracts || json.shops || json["商铺"] || [json]);
+if(Array.isArray(arr)){
+var jsonRecs = arr.map(function(item){
+if(item && item.shop && item.start && item.end &&
+(item.paid || item.propertyPaid || item.receiptLog)){
+var backup = JSON.parse(JSON.stringify(item));
+backup.watchItems = backup.watchItems || [];
+backup._arrearsInfo = {mentioned: true, none: false, entries: [], raw: ""};
+backup._warnings = ["这是本页面备份数据格式，将按备份里的收款登记导入"];
+backup._errors = [];
+backup._preservePaid = true;
+return backup;
+}
+var rec = normalizeImported(mapJsonKeys(item || {}));
+var scanText = [rec.arrearsText || "", rec.watchList || "",
+rec.payNote || "", rec.percentageNote || ""].join("\n");
+return finalizeBulkRec(rec, scanText, "");
+}).filter(function(rec){ return rec.shop || rec.tenant || rec.start || rec.end;});
+return {recs: jsonRecs, discarded: arr.length - jsonRecs.length};
+}
+}catch(e){ /* 不是 JSON 时按文本继续识别 */}
+}
+var blocks = splitBulkBlocks(text);
+var recs = [], discarded = 0;
+blocks.forEach(function(block){
+var hasShopLabel = /商铺名称|店铺名称/.test(block.text);
+if(/汇总|说明|总览|导入文本/.test(block.heading || "") &&!hasShopLabel){
+discarded++;
+return;
+}
+var rec = finalizeBulkRec(normalizeImported(parseLabeledText(block.text)),
+block.text, block.heading);
+if(!rec.shop &&!rec.tenant &&!rec.start &&!rec.end){
+discarded++;
+return;
+}
+recs.push(rec);
+});
+var seenShop = {};
+recs.forEach(function(rec){
+var key = bulkNormName(rec.shop);
+if(key && seenShop[key])
+rec._warnings.push("导入文本里这家出现了不止一次，保存时后一段会更新前一段");
+seenShop[key] = true;
+});
+return {recs: recs, discarded: discarded};
+}
+function renderBulkPreview(){
+var box = $("bulkPreview"), progress = $("bulkProgress"), confirmBtn = $("btnBulkConfirm");
+if(!bulkPreviewData ||!bulkPreviewData.recs.length){
+box.innerHTML = "";
+confirmBtn.disabled = true;
+return;
+}
+var recs = bulkPreviewData.recs;
+var valid = recs.filter(function(r){ return!r._errors.length;});
+var arrearsTotal = 0, arrearsRent = 0, arrearsProperty = 0, watchTotal = 0;
+var newCount = 0, updateCount = 0;
+valid.forEach(function(r){
+var a = arrearsOf(r);
+arrearsTotal += a.total; arrearsRent += a.rent; arrearsProperty += a.property;
+watchTotal += (r.watchItems || []).length;
+if(bulkMatchExisting(r)) updateCount++; else newCount++;
+});
+progress.textContent = valid.length
+? "识别完成，核对下面每家的欠款和管理关注，没问题点「② 确认导入并保存」。"
+: "识别到了商铺，但都有缺失项暂时不能保存，请按下面提示补齐文本后重新识别。";
+box.innerHTML =
+'<div class="bulk-summary">识别到 ' + recs.length + ' 家商铺，可导入 ' + valid.length +
+' 家（新增 ' + newCount + ' 家，更新已有 ' + updateCount + ' 家）' +
+(recs.length - valid.length? "，有 " + (recs.length - valid.length) + " 家缺关键信息不能导入": "") +
+'<div class="sub-line">欠款合计 ' + money(arrearsTotal) + '（租金 ' + money(arrearsRent) +
+'＋物业费 ' + money(arrearsProperty) + '，按合同口径）；管理关注共登记 ' + watchTotal + ' 条' +
+(bulkPreviewData.discarded? "；另有 " + bulkPreviewData.discarded + " 段说明/汇总文字已忽略": "") +
+"</div></div>" +
+recs.map(function(r, idx){
+var existing = bulkMatchExisting(r);
+var a = r._errors.length? null: arrearsOf(r);
+var rentDesc = num(r.dailyRate)
+? "日单价 " + esc(r.dailyRate) + " 元/天/㎡"
+: r.rentStages && r.rentStages.length
+? "阶梯租金 " + r.rentStages.length + " 段"
+: "月租金 " + money(num(r.rentAmount));
+var arrearsDesc;
+if(r._errors.length) arrearsDesc = "补齐缺失项后才能算欠款";
+else if(a.total > 0.005){
+arrearsDesc = "欠款 <b>" + money(a.total) + "</b>（租金 " + money(a.rent) +
+"＋物业费 " + money(a.property) + "）：" + a.items.map(function(p){
+return (p.kind === "property"? "物业费": "租金") + " " +
+fmtShort(p.periodStart) + "至" + fmtShort(p.periodEnd) +
+" 还欠 " + money(p.remaining) +
+(p.partial? "（本期已收 " + money(p.received) + "）": "");
+}).join("；");
+} else if(r._arrearsInfo && r._arrearsInfo.none) arrearsDesc = "无欠款，已收清";
+else if(r._arrearsInfo && r._arrearsInfo.mentioned) arrearsDesc = "按文本登记后无欠款";
+else arrearsDesc = "文本没写欠款状态，按本月应收登记后无欠款";
+var watchDesc = (r.watchItems || []).length
+? "管理关注 " + r.watchItems.length + " 条：" + r.watchItems.map(function(it){
+return esc(it.category) + "（" + watchLevelText(it.level) + "）";
+}).join("、")
+: "管理关注：文本里没登记，页面会按合同自动生成到期/涨租/欠款等关注项";
+return '<div class="bulk-item' + (r._errors.length? " invalid": "") + '">' +
+'<div class="head"><span>' + (idx + 1) + ". " + esc(r.shop || "（未识别商铺名）") +
+(r.tenant && r.tenant!== r.shop? " · " + esc(r.tenant): "") + "</span>" +
+'<span class="tag ' + (r._errors.length? "red": existing? "blue": "green") + '">' +
+(r._errors.length? "不能导入": existing? "更新已有": "新增") + "</span></div>" +
+'<div class="meta">' +
+(r.area? "面积 " + esc(r.area) + "㎡ · ": "") +
+(r.start? "租金起算 " + esc(r.start): "") +
+(r.end? " · 到期 " + esc(r.end): "") +
+" · " + esc(collectModeText(r)) + " · " + rentDesc +
+(r.deposit? " · 保证金 " + money(num(r.deposit)): "") +
+(r.percentageRate? " · 扣点 " + esc(r.percentageRate) + "%": "") +
+"</div>" +
+'<div class="arrears-line2">' + arrearsDesc + "</div>" +
+'<div class="meta">' + watchDesc + "</div>" +
+(r._errors.length? '<div class="err">缺失：' + esc(r._errors.join("；")) + "</div>": "") +
+(r._warnings.length? '<div class="warn">请核对：' + esc(r._warnings.join("；")) + "</div>": "") +
+"</div>";
+}).join("");
+confirmBtn.disabled =!valid.length;
+confirmBtn.textContent = valid.length
+? "② 确认导入并保存（" + valid.length + " 家）"
+: "② 确认导入并保存";
+}
+function previewBulkImport(){
+var text = $("bulkPasteText").value.trim();
+if(!text){
+$("bulkProgress").textContent = "先把多家商铺的导入文本整段粘贴到上面，再点识别预览。";
+bulkPreviewData = null;
+renderBulkPreview();
+return;
+}
+bulkPreviewData = parseBulkImportText(text);
+if(!bulkPreviewData.recs.length){
+$("bulkProgress").textContent =
+"没识别出商铺。每家请用「商铺名称：」开头，或用分隔，并写清承租方、租金起算日、到期日期和租金/日单价；可以点「复制批量导入格式」对照。";
+renderBulkPreview();
+return;
+}
+renderBulkPreview();
+}
+function confirmBulkImport(){
+if(!bulkPreviewData) return;
+var valid = bulkPreviewData.recs.filter(function(r){ return!r._errors.length;});
+if(!valid.length) return;
+var added = 0, updated = 0, watchTotal = 0;
+valid.forEach(function(rec){
+watchTotal += (rec.watchItems || []).length;
+var existing = bulkMatchExisting(rec);
+var clean = {};
+Object.keys(rec).forEach(function(k){
+if(k.charAt(0)!== "_") clean[k] = rec[k];
+});
+if(existing){
+var merged = {};
+Object.keys(existing).forEach(function(k){ merged[k] = existing[k];});
+Object.keys(clean).forEach(function(k){
+var v = clean[k];
+if(v!== "" && v!= null &&!(Array.isArray(v) &&!v.length)) merged[k] = v;
+});
+merged.id = existing.id;
+var mergedReports = {};
+Object.keys(clean.reports || {}).forEach(function(k){ mergedReports[k] = clean.reports[k];});
+Object.keys(existing.reports || {}).forEach(function(k){ mergedReports[k] = existing.reports[k];});
+merged.reports = mergedReports;
+merged.utilitiesRecords = existing.utilitiesRecords || [];
+merged.recon = existing.recon || {};
+merged.clauses = (clean.clauses && clean.clauses.length)? clean.clauses: (existing.clauses || []);
+merged.depositRefunded =!!existing.depositRefunded;
+var mergedWatch = watchItemsOf(existing).map(function(it){
+return {id: it.id, category: it.category, text: it.text, dueDate: it.dueDate,
+level: it.level, status: it.status, source: it.source};
+});
+(clean.watchItems || []).forEach(function(it){
+var dup = mergedWatch.some(function(x){
+return x.category === it.category && x.text === it.text && x.dueDate === it.dueDate;
+});
+if(!dup) mergedWatch.push(it);
+});
+merged.watchItems = mergedWatch;
+if(!(rec._arrearsInfo && rec._arrearsInfo.mentioned) &&!rec._preservePaid){
+merged.paid = existing.paid || {};
+merged.propertyPaid = existing.propertyPaid || {};
+merged.payments = existing.payments || {};
+merged.propertyPayments = existing.propertyPayments || {};
+merged.receiptLog = existing.receiptLog || [];
+}
+contracts = contracts.map(function(c){ return c.id === existing.id? merged: c;});
+updated++;
+} else {
+clean.id = "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7) + added;
+contracts.push(clean);
+added++;
+}
+});
+save();
+render();
+var totalArrears = contracts.reduce(function(acc, c){ return acc + arrearsOf(c).total;}, 0);
+$("bulkProgress").textContent = "已保存：新增 " + added + " 家，更新 " + updated +
+" 家，管理关注登记 " + watchTotal + " 条。现在全部商铺欠款合计 " + money(totalArrears) +
+"，往下看收款提醒和管理关注事项核对。";
+$("btnBulkConfirm").disabled = true;
+$("btnBulkConfirm").textContent = "② 已导入并保存";
+toast("已导入 " + valid.length + " 家商铺并保存，欠款合计 " + money(totalArrears));
+maybeNotify();
+}
+$("btnGotoBulk").addEventListener("click", function(){
+$("bulkImportCard").scrollIntoView({behavior: "smooth", block: "start"});
+setTimeout(function(){ $("bulkPasteText").focus();}, 350);
+});
+$("btnBulkPreview").addEventListener("click", previewBulkImport);
+$("btnBulkConfirm").addEventListener("click", confirmBulkImport);
+$("btnBulkTemplate").addEventListener("click", function(){
+copyText(BULK_TEMPLATE, "批量导入格式已复制，把示例换成真实数据后整段粘贴回来");
+});
+$("btnBulkFile").addEventListener("click", function(){ $("bulkFileInput").click();});
+$("bulkFileInput").addEventListener("change", function(ev){
+var f = ev.target.files[0]; ev.target.value = "";
+if(!f) return;
+f.text().then(function(txt){
+$("bulkPasteText").value = txt;
+previewBulkImport();
+}).catch(function(){ toast("读取文件失败，请把内容粘贴到文本框");});
+});
+$("btnBulkClear").addEventListener("click", function(){
+$("bulkPasteText").value = "";
+bulkPreviewData = null;
+$("bulkProgress").textContent = "";
+renderBulkPreview();
+$("btnBulkConfirm").textContent = "② 确认导入并保存";
+});
+$("bulkPasteText").addEventListener("input", function(){
+if(bulkPreviewData){
+bulkPreviewData = null;
+$("bulkPreview").innerHTML = "";
+$("btnBulkConfirm").disabled = true;
+$("btnBulkConfirm").textContent = "② 确认导入并保存";
+$("bulkProgress").textContent = "文本已修改，请重新点「① 识别预览」核对后再保存。";
+}
 });
 
 /* ---------- 提醒通知 ---------- */
