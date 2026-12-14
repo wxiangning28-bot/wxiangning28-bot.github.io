@@ -6916,7 +6916,11 @@ function zipStore(files){
     {type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
 }
 function xmlEsc(v){
-  return String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+  /* 先去掉 XML 1.0 不允许的控制字符和孤立代理字符，否则 Excel/WPS 直接报文件损坏 */
+  return String(v == null ? "" : v)
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x84\x86-\x9F\uFFFE\uFFFF]/g, "")
+    .replace(/([\uD800-\uDBFF][\uDC00-\uDFFF])|[\uD800-\uDFFF]/g, "$1")
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;")
     .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 function colName(n){
@@ -6964,19 +6968,24 @@ var XLSX_STYLES = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
 '<xf numFmtId="0" fontId="3" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"><alignment vertical="center"/></xf>' +
 '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
 '</cellXfs>' +
+'<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
 '<dxfs count="2">' +
 '<dxf><font><color rgb="FFB42318"/><b/></font><fill><patternFill><bgColor rgb="FFFDECEA"/></patternFill></fill></dxf>' +
 '<dxf><font><color rgb="FF177245"/><b/></font><fill><patternFill><bgColor rgb="FFE7F4EC"/></patternFill></fill></dxf>' +
 '</dxfs>' +
 '</styleSheet>';
+var XLSX_CF_PRIORITY = 1;
 function sheetXml(sh){
   var headers = sh.headers, rows = sh.rows;
   var lastCol = colName(headers.length - 1);
   var lastRow = rows.length + 2;
+  /* worksheet 子元素顺序必须严格按 OOXML 规范，顺序不对 Excel/WPS 就报文件损坏 */
   var out = ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
     '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">',
     '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>',
-    '<sheetViews><sheetView workbookViewId="0"><pane ySplit="2" topLeftCell="A3" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>',
+    '<dimension ref="A1:' + lastCol + lastRow + '"/>',
+    '<sheetViews><sheetView workbookViewId="0"><pane ySplit="2" topLeftCell="A3" activePane="bottomLeft" state="frozen"/>' +
+    '<selection pane="bottomLeft" activeCell="A3" sqref="A3"/></sheetView></sheetViews>',
     '<sheetFormatPr defaultRowHeight="20"/>'];
   if(sh.widths){
     out.push('<cols>');
@@ -7006,8 +7015,12 @@ function sheetXml(sh){
       var isPct = sh.pctCols && sh.pctCols.indexOf(ci) >= 0;
       var style = bold ? (isMoney ? 6 : 7) : isMoney ? 3 : isDate ? 4 : isPct ? 5 : 0;
       if(typeof cell === "object" && cell.f){
-        out.push('<c r="' + ref + '" s="' + style + '"><f>' + xmlEsc(cell.f) + '</f>' +
-          (cell.v != null ? '<v>' + cell.v + '</v>' : '') + '</c>');
+        if(typeof cell.v === "string")
+          out.push('<c r="' + ref + '" s="' + style + '" t="str"><f>' + xmlEsc(cell.f) +
+            '</f><v>' + xmlEsc(cell.v) + '</v></c>');
+        else
+          out.push('<c r="' + ref + '" s="' + style + '"><f>' + xmlEsc(cell.f) + '</f>' +
+            (typeof cell.v === "number" && isFinite(cell.v) ? '<v>' + cell.v + '</v>' : '') + '</c>');
       } else if(typeof cell === "object" && cell.date){
         var serial = excelSerial(cell.date);
         if(serial != null) out.push('<c r="' + ref + '" s="4"><v>' + serial + '</v></c>');
@@ -7021,19 +7034,40 @@ function sheetXml(sh){
     out.push('</row>');
   });
   out.push('</sheetData>');
-  out.push('<mergeCells count="1"><mergeCell ref="A1:' + lastCol + '1"/></mergeCells>');
+  /* 规范顺序：autoFilter → mergeCells → conditionalFormatting → printOptions → pageMargins → pageSetup */
   if(rows.length) out.push('<autoFilter ref="A2:' + lastCol + lastRow + '"/>');
+  if(headers.length > 1)
+    out.push('<mergeCells count="1"><mergeCell ref="A1:' + lastCol + '1"/></mergeCells>');
   (sh.condFormats || []).forEach(function(cf){
+    /* 空表时范围会变成 K3:K2 这种无效范围，必须跳过；priority 全工作簿唯一 */
+    var m = String(cf.range || "").match(/^[A-Z]+(\d+):[A-Z]+(\d+)$/);
+    if(!rows.length || !m || +m[2] < +m[1]) return;
     out.push('<conditionalFormatting sqref="' + cf.range + '"><cfRule type="expression" dxfId="' +
-      (cf.dxf || 0) + '" priority="1"><formula>' + xmlEsc(cf.formula) + '</formula></cfRule></conditionalFormatting>');
+      (cf.dxf || 0) + '" priority="' + (XLSX_CF_PRIORITY++) + '"><formula>' +
+      xmlEsc(cf.formula) + '</formula></cfRule></conditionalFormatting>');
   });
-  out.push('<pageSetup orientation="landscape" paperSize="9" fitToWidth="1" fitToHeight="0"/>');
-  out.push('<pageMargins left="0.35" right="0.35" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>');
   out.push('<printOptions horizontalCentered="1"/>');
+  out.push('<pageMargins left="0.35" right="0.35" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>');
+  out.push('<pageSetup orientation="landscape" paperSize="9" fitToWidth="1" fitToHeight="0"/>');
   out.push('</worksheet>');
   return out.join("");
 }
+function xlsxSheetName(name, used){
+  /* 工作表名不能含 []:*?/\ 且最长 31 字、不能重名，否则 Excel/WPS 报损坏 */
+  var s = String(name || "Sheet").replace(/[\[\]:*?\/\\]/g, " ").slice(0, 31) || "Sheet";
+  var base = s, i = 2;
+  while(used[s]){
+    var suf = " (" + i + ")";
+    s = base.slice(0, 31 - suf.length) + suf;
+    i++;
+  }
+  used[s] = true;
+  return s;
+}
 function buildXlsx(sheets){
+  XLSX_CF_PRIORITY = 1;
+  var usedNames = {};
+  sheets.forEach(function(sh){ sh.name = xlsxSheetName(sh.name, usedNames); });
   var contentTypes = ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
     '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">',
     '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>',
@@ -7047,7 +7081,8 @@ function buildXlsx(sheets){
   contentTypes.push('</Types>');
   var workbook = ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
     '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
-    'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'];
+    'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+    '<bookViews><workbookView xWindow="0" yWindow="0" windowWidth="18000" windowHeight="9000"/></bookViews><sheets>'];
   sheets.forEach(function(sh, i){
     workbook.push('<sheet name="' + xmlEsc(sh.name) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>');
   });
@@ -7055,12 +7090,14 @@ function buildXlsx(sheets){
   sheets.forEach(function(sh, i){
     var lastCol = colName(sh.headers.length - 1);
     var lastRow = sh.rows.length + 2;
-    workbook.push('<definedName name="_xlnm.Print_Titles" localSheetId="' + i + '">\'' +
-      xmlEsc(sh.name) + '\'!$1:$2</definedName>');
-    workbook.push('<definedName name="_xlnm.Print_Area" localSheetId="' + i + '">\'' +
-      xmlEsc(sh.name) + '\'!$A$1:$' + lastCol + '$' + lastRow + '</definedName>');
+    var quoted = "'" + xmlEsc(sh.name.replace(/'/g, "''")) + "'";
+    workbook.push('<definedName name="_xlnm.Print_Titles" localSheetId="' + i + '">' +
+      quoted + '!$1:$2</definedName>');
+    workbook.push('<definedName name="_xlnm.Print_Area" localSheetId="' + i + '">' +
+      quoted + '!$A$1:$' + lastCol + '$' + lastRow + '</definedName>');
   });
-  workbook.push('</definedNames></workbook>');
+  /* 打开时让 Excel/WPS 按公式重算，避免缓存值和公式结果类型不一致 */
+  workbook.push('</definedNames><calcPr calcId="124519" fullCalcOnLoad="1"/></workbook>');
   var rels = ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
     '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'];
   sheets.forEach(function(_, i){
@@ -7256,7 +7293,7 @@ function exportExcel(){
         rec.received === "" || rec.received == null ? "" : num(rec.received),
         rec.invoiced === "" || rec.invoiced == null ? "" : num(rec.invoiced),
         F("IF(G" + rr + '="", "", G' + rr + "-F" + rr + ")",
-          rec.received === "" || rec.received == null ? 0 : st.diff),
+          rec.received === "" || rec.received == null ? "" : st.diff),
         rec.payer || "", rec.invoiceTitle || "",
         st.label + (mm ? "；合同/付款/发票不一致" : ""),
         due.rentDuePassed ? due.rentRemaining : "",
