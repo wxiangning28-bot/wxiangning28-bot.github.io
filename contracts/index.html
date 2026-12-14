@@ -358,7 +358,7 @@ form .grid{display:grid;grid-template-columns:1fr 1fr;gap:13px 15px;margin-top:1
 
   <section class="card bulk-import" id="bulkImportCard">
     <h2>📥 粘贴文本批量导入商铺</h2>
-    <p class="hint">把聪明蛋整理好的<b>多家商铺文本</b>整段粘贴到下面（七家一起粘贴也可以），点「① 识别预览」，核对每家的欠款和管理关注没问题后，再点「② 确认导入并保存」。每家用「商铺名称：」开头，或用【商铺名】/## 商铺名 分隔；写了「欠款状态」和「管理关注」的会一起登记。已有的商铺会按商铺名更新，不会重复添加。下面的「导入备份恢复」是恢复备份文件用的，文本导入用这里。</p>
+    <p class="hint">把聪明蛋整理好的<b>多家商铺文本</b>整段粘贴到下面（七家一起粘贴也可以），点「① 识别预览」，核对每家的欠款和管理关注没问题后，再点「② 确认导入并保存」。每家用「商铺名称：」开头，或用【商铺名】/## 商铺名 分隔；紧凑写法也可以，如「1. 名称 1栋101室 120㎡ 零售」一行标题，下面写「租期2026-01-01至2030-12-31 免租2个月 租金2026-03-01起 单价2.0/2.1 物业费10 保证金14400」，再写「节奏：…」「状态：欠…」「管理关注：…；…」。写了欠款和管理关注的会一起登记。已有的商铺会按商铺名更新，不会重复添加。下面的「导入备份恢复」是恢复备份文件用的，文本导入用这里。</p>
     <textarea class="paste bulk-paste" id="bulkPasteText" placeholder="把多家商铺的导入文本整段粘贴到这里，例如：&#10;&#10;【商铺一】&#10;商铺名称：……&#10;承租方：……&#10;面积：……㎡&#10;租金起算日：2026-01-01&#10;合同到期日期：2030-12-31&#10;日租金单价：2.2元/天/平方米&#10;收款节奏：按起租日推季度提前1个月收&#10;欠款状态：2027年1-3月租金18,000元未收，合计欠18,000元&#10;管理关注：欠款风险|对方未按期付款，持续催收||紧急&#10;&#10;【商铺二】&#10;商铺名称：……（下一家照样写）"></textarea>
     <div class="bulk-ops">
       <button class="btn primary" id="btnBulkPreview" type="button">① 识别预览</button>
@@ -1789,11 +1789,11 @@ function watchLevelClass(level){
 }
 function inferWatchCategory(text){
   var s = String(text || "");
-  if(/笔误|写错|更正|不一致|对不上/.test(s)) return "合同笔误更正";
+  if(/笔误|误写|误填|写错|更正|不一致|对不上/.test(s)) return "合同笔误更正";
   if(/车位|停车/.test(s)) return "车位收费确认";
   if(/保证金|押金/.test(s)) return "保证金补足";
   if(/扣点|报表|营业收入|营业额/.test(s)) return "扣点报表催收";
-  if(/欠款|欠租|欠费|逾期未付|未收到|经营不好|按月付|月付/.test(s)) return "欠款风险";
+  if(/欠款|欠租|欠费|逾期未付|未收到|回款|经营不好|经营风险|按月付|月付/.test(s)) return "欠款风险";
   if(/涨租|递增|上调|新阶段|租金变为|单价变为/.test(s)) return "涨租时间";
   if(/到期|续租|退租|通知期限|优先承租/.test(s)) return "到期续租预警";
   if(/发票|付款人|抬头/.test(s)) return "付款发票核对";
@@ -1861,6 +1861,10 @@ function parseWatchLine(line){
     else if(category === "到期续租预警" || category === "涨租时间"){
       var em = text.match(/(\d{4}\s*[-年\/\.]\s*\d{1,2}\s*[-月\/\.]\s*\d{1,2}\s*日?)/);
       if(em) dueDate = toIsoDate(em[1]);
+      else{
+        var ym = text.match(/(\d{4})\s*年\s*(\d{1,2})\s*月/);
+        if(ym) dueDate = ym[1] + "-" + pad2(+ym[2]) + "-01";
+      }
     }
   }
   if(!level) level = defaultWatchLevel(category);
@@ -1875,12 +1879,21 @@ function parseWatchText(text){
   String(text || "")
     .split(/\n|；(?=(?:到期续租预警|涨租时间|扣点报表催收|欠款风险|合同笔误更正|保证金补足|车位收费确认|付款发票核对|物业费确认|数据待补|其他关注)\s*[|｜:：])/)
     .forEach(function(line){
-    var item = parseWatchLine(line);
-    if(!item) return;
-    var key = item.category + "|" + item.text + "|" + item.dueDate;
-    if(seen[key]) return;
-    seen[key] = true;
-    items.push(item);
+    /* 紧凑写法「管理关注：事项一；事项二；事项三」没有竖线分隔时，按分号逐条登记；
+       带竖线的标准格式整行解析，事项文字里的分号不拆。 */
+    var clauses = (line.indexOf("|") >= 0 || line.indexOf("｜") >= 0)
+      ? [line] : line.split(/[；;]/);
+    clauses.forEach(function(clause){
+      clause = String(clause || "").trim();
+      if(!clause) return;
+      if(/^(无扣点|没有扣点|无扣点条款|不涉及扣点|无管理关注)$/.test(clause)) return;
+      var item = parseWatchLine(clause);
+      if(!item) return;
+      var key = item.category + "|" + item.text + "|" + item.dueDate;
+      if(seen[key]) return;
+      seen[key] = true;
+      items.push(item);
+    });
   });
   return items;
 }
@@ -5345,9 +5358,12 @@ function importTextToForm(text){
     try{ var parsedArr = JSON.parse(text); isJsonArray = Array.isArray(parsedArr) && parsedArr.length > 1; }
     catch(e){ isJsonArray = false; }
   }
-  if(shopBlocks.length > 1 || isJsonArray){
+  var isCompactSingle = shopBlocks.length === 1 && !/商铺名称|店铺名称/.test(text) &&
+    /(?:租期|实际交付)/.test(text) && /单价\s*(?:现|当前|目前)?\s*\d/.test(text) &&
+    /(?:状态|管理关注|欠款状态)\s*[:：]/.test(text);
+  if(shopBlocks.length > 1 || isJsonArray || isCompactSingle){
     $("bulkPasteText").value = text;
-    progress.textContent = "检测到这是多家商铺的文本，已转到页面上方的「粘贴文本批量导入商铺」，核对预览后确认保存。";
+    progress.textContent = "检测到这是商铺导入文本，已转到页面上方的「粘贴文本批量导入商铺」，核对预览后确认保存。";
     $("bulkImportCard").scrollIntoView({behavior: "smooth", block: "start"});
     previewBulkImport();
     return;
@@ -5646,6 +5662,12 @@ if(/^(---+|\*\*\*+|===+|___+)$/.test(t)){
 if(curHasContent()) startBlock("");
 return;
 }
+/* 文末「汇总：…待收合计…元」是全店合计，不是最后一家商铺的欠款，单独成段忽略 */
+if(/^(?:汇总|总计汇总|合计汇总)\s*[:：]/.test(t) && /待收|欠款|总计|合计/.test(t) && curHasContent()){
+startBlock("汇总");
+cur.lines.push(line);
+return;
+}
 var heading = null;
 var hm = t.match(/^#{1,3}\s+(.+)$/);
 if(hm) heading = hm[1].trim();
@@ -5727,11 +5749,21 @@ if(mm >= 1 && mm <= 12) out.push(bulkInferYear(mm) + "-" + pad2(mm));
 return out;
 }
 function parseBulkArrears(blockText, arrearsText){
-var cand = [], seenLine = {}, inWatch = false;
+var cand = [], seenLine = {}, inWatch = false, noneMention = false;
+function isNoneLine(t){
+return /无欠款|没有欠款|无应收|本月无应收|无待收|已收清|全部收清|不欠款/.test(t) &&
+!/欠\s*\d|还欠\s*\d|未收[^。；\n]{0,24}\d/.test(t);
+}
+function isFutureCollectLine(t){
+return /^(?:[-*·•]\s*)?(?:状态|收款状态|下一笔收款|下次收款)\s*[:：]/.test(t) &&
+/收租金|收物业费|下一笔|下次收/.test(t) &&!/欠|未收/.test(t);
+}
 function pushLine(t){
 t = String(t || "").trim();
 if(!t) return;
-var key = t.replace(/^(?:[-*·•]\s*)?(?:欠款状态|欠款登记|欠款明细|当前欠款|欠款情况|待收情况|收款状态|未收情况)\s*[:：]\s*/, "");
+if(/^(?:汇总|说明)\s*[:：]/.test(t)) return;
+if(isNoneLine(t) || isFutureCollectLine(t)){ noneMention = true; return;}
+var key = t.replace(/^(?:[-*·•]\s*)?(?:欠款状态|欠款登记|欠款明细|当前欠款|欠款情况|待收情况|收款状态|未收情况|状态)\s*[:：]\s*/, "");
 if(seenLine[key]) return;
 seenLine[key] = true; cand.push(t);
 }
@@ -5744,12 +5776,14 @@ if(/管理关注|关注事项/.test(t) && (/[:：]/.test(t) || /^【/.test(t)) &
 if(inWatch && /^(?:[-*·•]\s*)?(?:欠款状态|欠款登记|欠款明细|备注|其他注意事项|注意事项|条款清单)\s*[:：]/.test(t))
 inWatch = false;
 if(inWatch) return;
+if(/^(?:汇总|说明)\s*[:：]/.test(t)) return;
 if(/^(?:[-*·•]\s*)?(?:到期续租预警|涨租时间|扣点报表催收|欠款风险|合同笔误更正|保证金补足|车位收费确认|付款发票核对|物业费确认|数据待补|其他关注)\s*[|｜]/.test(t)) return;
-if(/欠款|欠租|欠费|未收到|没收到|未收|待收|尚欠|还欠|应收未收/.test(t)) pushLine(t);
+if(isNoneLine(t) || isFutureCollectLine(t)){ noneMention = true; return;}
+if(/欠款|欠租|欠费|未收到|没收到|未收|待收|尚欠|还欠|应收未收|欠\s*\d/.test(t)) pushLine(t);
 });
-var mentioned = cand.length > 0;
-var none = mentioned &&
-/无欠款|没有欠款|欠款\s*[:：]?\s*无|已收清|全部收清|无待收|没有待收|不欠款/.test(cand.join("\n"));
+var mentioned = cand.length > 0 || noneMention;
+var none = noneMention || (mentioned &&
+/无欠款|没有欠款|无应收|欠款\s*[:：]?\s*无|已收清|全部收清|无待收|没有待收|不欠款/.test(cand.join("\n")));
 var entries = [], total = null, lastKind = null;
 cand.forEach(function(line){
 line.split(/[。；;]/).forEach(function(seg0){
@@ -5943,9 +5977,176 @@ warnings.push("按文本欠款应为 " + money(expected) + "，页面算出的�
 "，请核对面积、单价、收款节奏和欠款明细");
 }
 }
+/* 紧凑写法识别：标题「名称 1栋101室 120㎡ 零售」+ 合同行
+   「租期2026-01-01至2030-12-31 免租2个月 租金2026-03-01起 单价2.0/2.1 物业费10 保证金14400 扣点6%」
+   以及「实际交付2024-01-01 合同至2028-12-31 单价现2.3」。
+   只补缺失字段，不覆盖已按标签格式识别出的值；管理关注/状态/汇总行不参与合同字段提取，
+   避免关注事项里的涨租日期、顺延日期误当合同日期。 */
+function bulkContractLines(blockText){
+return String(blockText || "").split(/\n/).filter(function(line){
+var t = line.trim();
+if(/^(?:[-*·•]\s*)?(?:管理关注事项|管理关注|关注事项|状态|欠款状态|欠款登记|欠款明细|当前欠款|汇总|说明)\s*[:：]/.test(t))
+return false;
+return true;
+}).join("\n");
+}
+function extractCompactContract(rec, cleanHeading, blockText, warnings){
+var DATE = "(\\d{4})\\s*[-年\\/.]\\s*(\\d{1,2})\\s*[-月\\/.]\\s*(\\d{1,2})\\s*日?";
+function isoOf(m, off){ return m[off] + "-" + pad2(+m[off + 1]) + "-" + pad2(+m[off + 2]);}
+var scanText = (cleanHeading? cleanHeading + "\n": "") + String(blockText || "");
+var contractText = bulkContractLines(blockText);
+var hm = cleanHeading.match(/^(.+?)\s+(\d+\s*(?:栋|楼|号楼|幢)[^\s]*?(?:室|号|铺)?)\s+(\d+(?:\.\d+)?)\s*(?:㎡|平方米|平米)\s*(.*)$/);
+if(hm){
+if(!rec.area) rec.area = hm[3];
+if(!rec.address) rec.address = hm[2].replace(/\s+/g, "");
+if(!rec.useFor && hm[4] && hm[4].trim()) rec.useFor = hm[4].trim();
+if(!rec.tenant) rec.tenant = hm[1].trim();
+if(!rec.shop) rec.shop = hm[1].trim() + " " + rec.address;
+}
+var termM = contractText.match(new RegExp(
+"(?:租期|租赁期限|合同期限|租赁期)\\s*[:：]?\\s*" + DATE + "\\s*(?:至|到|—|–|~|-)\\s*" + DATE));
+if(termM){
+if(!rec.contractStartDate) rec.contractStartDate = isoOf(termM, 1);
+if(!rec.end) rec.end = isoOf(termM, 4);
+}
+var rentStartM =
+contractText.match(new RegExp("(?:租金起算日?|起租日?|计租(?:起始)?日?|租金起收日?)\\s*[:：]?\\s*" + DATE)) ||
+contractText.match(new RegExp("租金\\s*[:：]?\\s*(?:自|从)?\\s*" + DATE + "\\s*(?:起|开始)")) ||
+contractText.match(new RegExp(DATE + "\\s*起\\s*(?:收|计)?租金"));
+if(rentStartM &&!rec.start) rec.start = isoOf(rentStartM, 1);
+var delM =
+contractText.match(new RegExp("(?:实际交付(?:日|时间)?|交付日)\\s*[:：]?\\s*" + DATE)) ||
+contractText.match(new RegExp(DATE + "\\s*实际交付"));
+if(delM &&!rec.deliveryDate) rec.deliveryDate = isoOf(delM, 1);
+var endM = contractText.match(new RegExp(
+"(?:合同|租期|租赁期)(?:至|到|到期至?|截止至?)\\s*[:：]?\\s*" + DATE));
+if(endM &&!rec.end) rec.end = isoOf(endM, 1);
+if(!/无免租/.test(contractText)){
+var freeM = contractText.match(/免租(?:期)?\s*[:：]?\s*(\d+)\s*(个?月|天)/);
+if(freeM && rec.contractStartDate &&!rec.freeRentFrom){
+var cs = parseDate(rec.contractStartDate);
+if(cs){
+var freeEnd = freeM[2] === "天"
+? addDays(cs, +freeM[1] - 1)
+: addDays(addMonths(cs, +freeM[1]), -1);
+rec.freeRentFrom = iso(cs);
+rec.freeRentTo = iso(freeEnd);
+if(!rec.freeRent) rec.freeRent = rec.freeRentFrom + "至" + rec.freeRentTo + "免租";
+if(!rec.start) rec.start = iso(addDays(freeEnd, 1));
+}
+}
+}
+if(!rec.start && rec.contractStartDate &&!rec.freeRentFrom)
+rec.start = rec.contractStartDate;
+if(!rec.deposit){
+var depM = contractText.match(/保证金\s*[:：]?\s*(\d[\d,]*\.?\d*)\s*(万)?\s*元?/);
+if(depM){
+var depVal = parseFloat(depM[1].replace(/,/g, "")) * (depM[2]? 10000: 1);
+if(depVal >= 100) rec.deposit = String(depVal);
+}
+}
+if(!rec.propertyUnitPrice &&!rec.propertyMonthly){
+var propM = contractText.match(/物业费\s*[:：]?\s*(\d+(?:\.\d+)?)\s*(?:元\s*\/?\s*(?:㎡|平方米)\s*\/?\s*月)?(?=\s|$|；|;|，|,|保证金|扣点)/);
+if(propM && parseFloat(propM[1]) > 0 && parseFloat(propM[1]) <= 200){
+rec.propertyUnitPrice = propM[1];
+rec.propertyUnit = "perSqmMonth";
+}
+}
+if(!/无扣点/.test(contractText)){
+if(!rec.percentageRate){
+var pctM = contractText.match(/扣点[^。；\n]{0,40}?(\d+(?:\.\d+)?)\s*%/);
+if(pctM) rec.percentageRate = pctM[1];
+}
+if(rec.percentageRate &&!rec.percentageThreshold){
+var thM = contractText.match(/(年|季|月)营业额\s*(\d+(?:\.\d+)?)\s*万/);
+if(thM){
+rec.percentageThreshold = String(parseFloat(thM[2]) * 10000);
+rec.percentagePeriod = thM[1] === "年"? "yearly": thM[1] === "季"? "quarterly": "monthly";
+}
+}
+if(rec.percentageRate &&!rec.percentageNote){
+var noteSeg = contractText.match(/扣点[^。；\n]*/);
+if(noteSeg) rec.percentageNote = noteSeg[0].trim();
+}
+}
+if(!rec.collectMode){
+if(/自然季度|自然半年/.test(scanText)) rec.collectMode = "natural";
+else if(/按起租日推|按起算日推|按实际交付推|按交付日推|起租日往后推|起算日往后推/.test(scanText))
+rec.collectMode = "anchor";
+}
+if(!rec.advanceMonths){
+var advM = scanText.match(/提前\s*(\d+)\s*个?月/);
+if(advM) rec.advanceMonths = advM[1];
+}
+if(!rec.propertyCycleMonths &&
+/物业费[^。；\n]{0,12}半年|半年[^。；\n]{0,8}物业费/.test(scanText))
+rec.propertyCycleMonths = "6";
+if(!rec.dailyRate &&!rec.rentSteps){
+var rateRe = new RegExp("单价\\s*(?:现|当前|目前)?\\s*[:：]?\\s*(\\d+(?:\\.\\d+)?)" +
+"((?:\\s*(?:\\/|后|至|→)\\s*(?:" + DATE + "\\s*后\\s*)?\\d+(?:\\.\\d+)?)*)");
+var rateM = contractText.match(rateRe);
+if(rateM){
+var afterRate = contractText.slice(rateM.index + rateM[0].length,
+rateM.index + rateM[0].length + 10);
+var firstRate = parseFloat(rateM[1]);
+if(firstRate > 0 && firstRate < 50 &&!/^\s*(?:元\s*\/?\s*(?:㎡|平方米)\s*\/?\s*月|\/\s*月)/.test(afterRate)){
+var tail = rateM[2] || "";
+var tailRates = tail.replace(new RegExp(DATE, "g"), " ")
+.match(/\d+(?:\.\d+)?/g) || [];
+var rates = [firstRate].concat(tailRates.map(function(x){ return parseFloat(x);}))
+.filter(function(x){ return x > 0 && x < 50;});
+var boundaries = [];
+var explicitM = tail.match(new RegExp("至\\s*" + DATE + "\\s*后"));
+if(explicitM) boundaries.push(addDays(parseDate(isoOf(explicitM, 1)), 1));
+var startDate = parseDate(rec.start);
+var incRe = /(\d{4})年(\d{1,2})月(?:(\d{1,2})日)?(?:起)?涨租/g, incM;
+while((incM = incRe.exec(scanText))){
+var incDay = incM[3]? +incM[3]: (startDate? startDate.getDate(): 1);
+var dim = new Date(+incM[1], +incM[2], 0).getDate();
+var incDate = new Date(+incM[1], +incM[2] - 1, Math.min(incDay, dim));
+var dupMonth = boundaries.some(function(b){
+return b.getFullYear() === incDate.getFullYear() && b.getMonth() === incDate.getMonth();
+});
+if(!dupMonth) boundaries.push(incDate);
+}
+boundaries.sort(function(a, b){ return a - b;});
+if(rates.length > 1 && startDate && rec.end && boundaries.length){
+while(boundaries.length < rates.length - 1){
+var interval = (boundaries[0].getFullYear() - startDate.getFullYear()) * 12 +
+(boundaries[0].getMonth() - startDate.getMonth());
+if(interval <= 0) break;
+boundaries.push(addMonths(boundaries[boundaries.length - 1], interval));
+}
+if(boundaries.length >= rates.length - 1){
+var stageLines = [], from = startDate, endDate = parseDate(rec.end);
+for(var si = 0; si < rates.length; si++){
+var to = si < boundaries.length? addDays(boundaries[si], -1): endDate;
+if(endDate && to > endDate) to = endDate;
+if(from <= to)
+stageLines.push(iso(from) + " 至 " + iso(to) + " " + rates[si] + "元/天/平方米");
+if(si < boundaries.length) from = boundaries[si];
+}
+if(stageLines.length) rec.rentSteps = stageLines.join("\n");
+}
+}
+var curRate = rates[0], tNow = today();
+boundaries.forEach(function(b, bi){
+if(tNow >= b && rates[bi + 1]) curRate = rates[bi + 1];
+});
+rec.dailyRate = String(curRate);
+if(rates.length > 1 &&!rec.rentSteps)
+warnings.push("单价写了多个阶段（" + rates.join("/") +
+"）但没写涨租日期，先按首个单价 " + rates[0] + " 登记，请补阶梯租金日期后重新导入或在编辑里改");
+}
+}
+}
+}
 function finalizeBulkRec(rec, blockText, heading){
 var warnings = [], errors = [];
 var cleanHeading = bulkCleanHeading(heading);
+var scanText = (heading? heading + "\n": "") + String(blockText || "");
+var contractText = bulkContractLines(blockText);
+extractCompactContract(rec, cleanHeading, blockText, warnings);
 if(cleanHeading &&!/^(商铺合同管理|导入文本|七家商铺|商铺汇总|汇总|说明|总览)$/.test(cleanHeading)){
 if(!rec.shop) rec.shop = cleanHeading;
 if(!rec.tenant){
@@ -5959,25 +6160,27 @@ rec.tenant = rec.shop;
 warnings.push("文本里没写承租方，先用商铺名称代替，导入后可在编辑里改");
 }
 if(!rec.area){
-var areaM = String(blockText).match(/(\d+(?:\.\d+)?)\s*(?:㎡|平方米|平米)/);
+var areaM = scanText.match(/(\d+(?:\.\d+)?)\s*(?:㎡|平方米|平米)/);
 if(areaM) rec.area = areaM[1];
 }
 if(!rec.rentSteps){
 var stageLines = String(blockText).split(/\n/).filter(function(l){
 return /\d{4}\s*[-年\/\.]\s*\d{1,2}\s*[-月\/\.]\s*\d{1,2}\s*(?:至|到|—|–|~|-)\s*\d{4}/.test(l) &&
-/元\s*\/\s*天|每月|月租金|元\s*\/\s*(?:㎡|平方米)/.test(l) &&!/未收|欠款/.test(l);
+(/元\s*\/\s*天|每日|每天|日租金|每月\s*\d|月租金\s*\d/.test(l) ||
+(/元\s*\/\s*月/.test(l) &&!/㎡\s*\/\s*月|平方米\s*\/\s*月/.test(l))) &&
+!/未收|欠款/.test(l);
 });
 if(stageLines.length) rec.rentSteps = stageLines.join("\n");
 }
 if(!rec.dailyRate &&!rec.rentSteps){
-var dailyM = String(blockText).match(/(?:单价|日租金)[^0-9]{0,8}(\d+(?:\.\d+)?)\s*元?\s*\/\s*天/) ||
-String(blockText).match(/(\d+(?:\.\d+)?)\s*元\s*\/\s*天\s*\/\s*(?:㎡|平方米)/);
+var dailyM = contractText.match(/(?:单价|日租金)[^0-9]{0,8}(\d+(?:\.\d+)?)\s*元?\s*\/\s*天/) ||
+contractText.match(/(\d+(?:\.\d+)?)\s*元\s*\/\s*天\s*\/\s*(?:㎡|平方米)/);
 if(dailyM) rec.dailyRate = dailyM[1];
 }
 if(!rec.collectMode){
 if(/自然季度|自然半年|12\s*月收次年|3\s*月收\s*4\s*(?:到|至|-)\s*6\s*月/.test(blockText))
 rec.collectMode = "natural";
-else if(/按起租日推|按起算日推|起租日往后推|按实际交付[^。；\n]{0,8}收/.test(blockText))
+else if(/按起租日推|按起算日推|按实际交付推|按交付日推|起租日往后推|按实际交付[^。；\n]{0,8}收/.test(blockText))
 rec.collectMode = "anchor";
 }
 if(!rec.cycleMonths){
@@ -6005,9 +6208,9 @@ var monthM = String(blockText).match(/(?:每月物业费|物业费每月)[^0-9]{
 if(halfM) rec.propertyMonthly = String(Math.round(parseFloat(halfM[1].replace(/,/g, "")) / 6 * 100) / 100);
 else if(monthM) rec.propertyMonthly = monthM[1].replace(/,/g, "");
 }
-if(!rec.percentageRate){
-var pctM = String(blockText).match(/扣点[^。；\n]{0,40}?(\d+(?:\.\d+)?)\s*%/) ||
-String(blockText).match(/营业额(?:的)?\s*(\d+(?:\.\d+)?)\s*%/);
+if(!rec.percentageRate &&!/无扣点/.test(contractText)){
+var pctM = contractText.match(/扣点[^。；\n]{0,40}?(\d+(?:\.\d+)?)\s*%/) ||
+contractText.match(/营业额(?:的)?\s*(\d+(?:\.\d+)?)\s*%/);
 if(pctM){
 rec.percentageRate = pctM[1];
 if(!rec.percentageNote) rec.percentageNote = pctM[0];
