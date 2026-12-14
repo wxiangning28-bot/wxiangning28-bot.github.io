@@ -707,7 +707,7 @@ form .grid{display:grid;grid-template-columns:1fr 1fr;gap:13px 15px;margin-top:1
     <h2>备份和导出</h2>
     <p class="hint">数据只存在这台手机/电脑的浏览器里，不自动同步。手机和公司电脑之间转移：先在这里导出备份文件，传到另一台设备后用「导入备份恢复」。备份不含 PDF 原件，PDF 请自己另存。导出 Excel 可在公司电脑直接打开查看。<b>手机上点导出后会弹出保存窗口：优先点大按钮，在系统菜单里选「存储到文件」或微信；没有大按钮时，点「在新窗口打开」或长按链接保存，别直接关掉窗口。</b>粘贴多家商铺文本导入请用页面上方的「📥 粘贴文本批量导入商铺」，这里的导入只认本页面导出的备份文件。</p>
     <div class="toolbar" style="margin:0">
-      <button class="btn small" id="btnExcel2" type="button">导出 Excel（多表 .xlsx）</button>
+      <button class="btn small" id="btnExcel2" type="button">导出 Excel（领导总览＋附表）</button>
       <button class="btn small" id="btnBackup" type="button">导出备份文件</button>
       <button class="btn small" id="btnImport" type="button">导入备份恢复（备份文件）</button>
       <input type="file" id="importInput" accept=".json,application/json" hidden>
@@ -6933,60 +6933,211 @@ function excelSerial(isoDate){
   if(!d) return null;
   return Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(1899, 11, 30)) / 86400000);
 }
+/* ---------- Excel 样式：奶油暖色，和页面同一套配色 ---------- */
+function xlsxFont(sz, color, bold){
+  return '<font>' + (bold ? '<b/>' : '') + '<sz val="' + sz + '"/>' +
+    (color ? '<color rgb="FF' + color + '"/>' : '') +
+    '<name val="Microsoft YaHei"/></font>';
+}
+function xlsxFill(color){
+  return '<fill><patternFill patternType="solid"><fgColor rgb="FF' + color +
+    '"/><bgColor rgb="FF' + color + '"/></patternFill></fill>';
+}
+var XLSX_FONTS = [
+  xlsxFont(10.5, "3E2F24", false),   /* 0 正文 */
+  xlsxFont(10.5, "FFF8EE", true),    /* 1 表头 */
+  xlsxFont(17, "4A3626", true),      /* 2 标题 */
+  xlsxFont(10.5, "3E2F24", true),    /* 3 加粗 */
+  xlsxFont(10, "7D6750", false),     /* 4 副标题 */
+  xlsxFont(9.5, "7D6750", true),     /* 5 KPI 标签 */
+  xlsxFont(14, "68432C", true),      /* 6 KPI 数值 */
+  xlsxFont(14, "AC4632", true),      /* 7 KPI 数值（红） */
+  xlsxFont(10.5, "AC4632", true),    /* 8 红色加粗 */
+  xlsxFont(10.5, "7D6750", false),   /* 9 弱化 */
+  xlsxFont(9.5, "7D6750", false),    /* 10 脚注 */
+  xlsxFont(11, "3E2F24", true),      /* 11 商铺名 */
+  xlsxFont(10.5, "8F620F", true),    /* 12 琥珀加粗 */
+  xlsxFont(10.5, "476F4B", true),    /* 13 绿色加粗 */
+  xlsxFont(11, "68432C", true)       /* 14 合计行 */
+];
+var XLSX_FILLS = [
+  '<fill><patternFill patternType="none"/></fill>',
+  '<fill><patternFill patternType="gray125"/></fill>',
+  xlsxFill("68432C"),   /* 2 表头深棕 */
+  xlsxFill("F6E2C9"),   /* 3 奶油强调 / KPI / 季度 */
+  xlsxFill("FFFDF7"),   /* 4 数据行底色 */
+  xlsxFill("FAF1DE"),   /* 5 隔行底色 */
+  xlsxFill("F8E3D8"),   /* 6 红色浅底 */
+  xlsxFill("F7EAD0"),   /* 7 琥珀浅底 */
+  xlsxFill("E8EFDD"),   /* 8 绿色浅底 */
+  xlsxFill("F8F0E1")    /* 9 标题区 */
+];
+var XLSX_BORDERS = [
+  '<border/>',
+  '<border>' +
+    '<left style="thin"><color rgb="FFE8D5BA"/></left>' +
+    '<right style="thin"><color rgb="FFE8D5BA"/></right>' +
+    '<top style="thin"><color rgb="FFE8D5BA"/></top>' +
+    '<bottom style="thin"><color rgb="FFE8D5BA"/></bottom></border>',
+  '<border>' +
+    '<left style="thin"><color rgb="FFE8D5BA"/></left>' +
+    '<right style="thin"><color rgb="FFE8D5BA"/></right>' +
+    '<top style="medium"><color rgb="FFA85A2E"/></top>' +
+    '<bottom style="double"><color rgb="FFA85A2E"/></bottom></border>'
+];
+var AL_TEXT = 'horizontal="left" vertical="top" wrapText="1" indent="1"';
+var AL_TEXT_MID = 'horizontal="left" vertical="center" wrapText="1" indent="1"';
+var AL_CENTER = 'horizontal="center" vertical="center" wrapText="1"';
+var AL_RIGHT = 'horizontal="right" vertical="center"';
+var AL_LEFT = 'horizontal="left" vertical="center" indent="1"';
+var AL_LEFT_WRAP = 'horizontal="left" vertical="center" wrapText="1" indent="1"';
+var XLSX_XFS = [], XLSX_S = {};
+function xlsxStyle(name, numFmt, font, fill, border, align){
+  XLSX_S[name] = XLSX_XFS.length;
+  XLSX_XFS.push('<xf numFmtId="' + numFmt + '" fontId="' + font + '" fillId="' + fill +
+    '" borderId="' + border + '" xfId="0"' +
+    (numFmt ? ' applyNumberFormat="1"' : '') +
+    (font ? ' applyFont="1"' : '') +
+    (fill > 1 ? ' applyFill="1"' : '') +
+    (border ? ' applyBorder="1"' : '') +
+    ' applyAlignment="1"><alignment ' + align + '/></xf>');
+}
+/* numFmt: 164 金额（千分位，0 显示 —） 165 日期 166 百分比 167 面积 168 单价 169 整数 */
+xlsxStyle("text", 0, 0, 4, 1, AL_TEXT);
+xlsxStyle("textAlt", 0, 0, 5, 1, AL_TEXT);
+xlsxStyle("textMid", 0, 0, 4, 1, AL_TEXT_MID);
+xlsxStyle("textMidAlt", 0, 0, 5, 1, AL_TEXT_MID);
+xlsxStyle("center", 0, 0, 4, 1, AL_CENTER);
+xlsxStyle("centerAlt", 0, 0, 5, 1, AL_CENTER);
+xlsxStyle("shop", 0, 11, 4, 1, AL_TEXT_MID);
+xlsxStyle("shopAlt", 0, 11, 5, 1, AL_TEXT_MID);
+xlsxStyle("bold", 0, 3, 4, 1, AL_TEXT_MID);
+xlsxStyle("boldAlt", 0, 3, 5, 1, AL_TEXT_MID);
+xlsxStyle("muted", 0, 9, 4, 1, AL_TEXT);
+xlsxStyle("mutedAlt", 0, 9, 5, 1, AL_TEXT);
+xlsxStyle("money", 164, 0, 4, 1, AL_RIGHT);
+xlsxStyle("moneyAlt", 164, 0, 5, 1, AL_RIGHT);
+xlsxStyle("moneyRed", 164, 8, 6, 1, AL_RIGHT);
+xlsxStyle("moneyRedAlt", 164, 8, 6, 1, AL_RIGHT);
+xlsxStyle("date", 165, 0, 4, 1, AL_CENTER);
+xlsxStyle("dateAlt", 165, 0, 5, 1, AL_CENTER);
+xlsxStyle("area", 167, 0, 4, 1, AL_CENTER);
+xlsxStyle("areaAlt", 167, 0, 5, 1, AL_CENTER);
+xlsxStyle("unit", 168, 0, 4, 1, AL_CENTER);
+xlsxStyle("unitAlt", 168, 0, 5, 1, AL_CENTER);
+xlsxStyle("int", 169, 0, 4, 1, AL_CENTER);
+xlsxStyle("intAlt", 169, 0, 5, 1, AL_CENTER);
+xlsxStyle("pct", 166, 0, 4, 1, AL_CENTER);
+xlsxStyle("pctAlt", 166, 0, 5, 1, AL_CENTER);
+xlsxStyle("header", 0, 1, 2, 1, AL_CENTER);
+xlsxStyle("title", 0, 2, 9, 0, AL_LEFT);
+xlsxStyle("subtitle", 0, 4, 9, 0, AL_LEFT_WRAP);
+xlsxStyle("kpiLabel", 0, 5, 3, 1, AL_LEFT);
+xlsxStyle("kpiValue", 0, 6, 3, 1, AL_LEFT_WRAP);
+xlsxStyle("kpiValueRed", 0, 7, 6, 1, AL_LEFT_WRAP);
+xlsxStyle("totalLabel", 0, 14, 3, 2, AL_TEXT_MID);
+xlsxStyle("moneyBold", 164, 14, 3, 2, AL_RIGHT);
+xlsxStyle("totalMoneyRed", 164, 8, 6, 2, AL_RIGHT);
+xlsxStyle("totalCenter", 0, 14, 3, 2, AL_CENTER);
+xlsxStyle("totalArea", 167, 14, 3, 2, AL_CENTER);
+xlsxStyle("footnote", 0, 10, 9, 0, AL_LEFT_WRAP);
+xlsxStyle("spanOk", 0, 13, 8, 1, AL_CENTER);
+xlsxStyle("levelHigh", 0, 8, 6, 1, AL_CENTER);
+xlsxStyle("levelMedium", 0, 12, 7, 1, AL_CENTER);
+xlsxStyle("levelLow", 0, 9, 5, 1, AL_CENTER);
+xlsxStyle("statusGreen", 0, 13, 8, 1, AL_CENTER);
+xlsxStyle("statusAmber", 0, 12, 7, 1, AL_CENTER);
+xlsxStyle("statusRed", 0, 8, 6, 1, AL_CENTER);
+xlsxStyle("moneyAccent", 164, 3, 3, 1, AL_RIGHT);
+xlsxStyle("textAccent", 0, 3, 3, 1, AL_CENTER);
+xlsxStyle("dateAccent", 165, 3, 3, 1, AL_CENTER);
+xlsxStyle("centerAccent", 0, 3, 3, 1, AL_CENTER);
 var XLSX_STYLES = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
 '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
-'<numFmts count="3">' +
-'<numFmt numFmtId="164" formatCode="¥#,##0.00"/>' +
+'<numFmts count="6">' +
+'<numFmt numFmtId="164" formatCode="¥#,##0.00;-¥#,##0.00;&quot;—&quot;"/>' +
 '<numFmt numFmtId="165" formatCode="yyyy-mm-dd"/>' +
 '<numFmt numFmtId="166" formatCode="0.0%"/>' +
+'<numFmt numFmtId="167" formatCode="#,##0.##;-#,##0.##;&quot;—&quot;"/>' +
+'<numFmt numFmtId="168" formatCode="0.00"/>' +
+'<numFmt numFmtId="169" formatCode="#,##0;-#,##0;&quot;—&quot;"/>' +
 '</numFmts>' +
-'<fonts count="4">' +
-'<font><sz val="11"/><name val="Microsoft YaHei"/></font>' +
-'<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Microsoft YaHei"/></font>' +
-'<font><b/><sz val="16"/><color rgb="FF1C2733"/><name val="Microsoft YaHei"/></font>' +
-'<font><b/><sz val="11"/><color rgb="FF1C2733"/><name val="Microsoft YaHei"/></font>' +
-'</fonts>' +
-'<fills count="4">' +
-'<fill><patternFill patternType="none"/></fill>' +
-'<fill><patternFill patternType="gray125"/></fill>' +
-'<fill><patternFill patternType="solid"><fgColor rgb="FF1C2733"/><bgColor rgb="FF1C2733"/></patternFill></fill>' +
-'<fill><patternFill patternType="solid"><fgColor rgb="FFF3E8EC"/><bgColor rgb="FFF3E8EC"/></patternFill></fill>' +
-'</fills>' +
-'<borders count="2"><border/><border>' +
-'<left style="thin"><color rgb="FFD9DEE5"/></left><right style="thin"><color rgb="FFD9DEE5"/></right>' +
-'<top style="thin"><color rgb="FFD9DEE5"/></top><bottom style="thin"><color rgb="FFD9DEE5"/></bottom>' +
-'</border></borders>' +
+'<fonts count="' + XLSX_FONTS.length + '">' + XLSX_FONTS.join("") + '</fonts>' +
+'<fills count="' + XLSX_FILLS.length + '">' + XLSX_FILLS.join("") + '</fills>' +
+'<borders count="' + XLSX_BORDERS.length + '">' + XLSX_BORDERS.join("") + '</borders>' +
 '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-'<cellXfs count="9">' +
-'<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"><alignment vertical="center" wrapText="1"/></xf>' +
-'<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
-'<xf numFmtId="0" fontId="2" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1"><alignment vertical="center"/></xf>' +
-'<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"><alignment vertical="center"/></xf>' +
-'<xf numFmtId="165" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"><alignment horizontal="center" vertical="center"/></xf>' +
-'<xf numFmtId="166" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"><alignment vertical="center"/></xf>' +
-'<xf numFmtId="164" fontId="3" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"><alignment vertical="center"/></xf>' +
-'<xf numFmtId="0" fontId="3" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"><alignment vertical="center"/></xf>' +
-'<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
-'</cellXfs>' +
+'<cellXfs count="' + XLSX_XFS.length + '">' + XLSX_XFS.join("") + '</cellXfs>' +
 '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
-'<dxfs count="2">' +
-'<dxf><font><color rgb="FFB42318"/><b/></font><fill><patternFill><bgColor rgb="FFFDECEA"/></patternFill></fill></dxf>' +
-'<dxf><font><color rgb="FF177245"/><b/></font><fill><patternFill><bgColor rgb="FFE7F4EC"/></patternFill></fill></dxf>' +
+'<dxfs count="3">' +
+'<dxf><font><color rgb="FFAC4632"/><b/></font><fill><patternFill><bgColor rgb="FFF8E3D8"/></patternFill></fill></dxf>' +
+'<dxf><font><color rgb="FF476F4B"/><b/></font><fill><patternFill><bgColor rgb="FFE8EFDD"/></patternFill></fill></dxf>' +
+'<dxf><font><color rgb="FF8F620F"/><b/></font><fill><patternFill><bgColor rgb="FFF7EAD0"/></patternFill></fill></dxf>' +
 '</dxfs>' +
 '</styleSheet>';
 var XLSX_CF_PRIORITY = 1;
+function sheetHeaderRow(sh){ return sh.headerRow || (sh.kpis ? 6 : 3); }
+function sheetDataStart(sh){ return sheetHeaderRow(sh) + 1; }
+function sheetLastRow(sh){
+  var hr = sheetHeaderRow(sh);
+  return sh.rows.length ? hr + sh.rows.length : hr;
+}
+function displayWidth(s){
+  var w = 0;
+  s = String(s == null ? "" : s);
+  for(var i = 0; i < s.length; i++){
+    var code = s.charCodeAt(i);
+    if(code >= 0x2E80) w += 1.9;
+    else if(code === 32) w += 0.5;
+    else w += 0.95;
+  }
+  return w;
+}
+function estimateLines(text, width){
+  var lines = 0;
+  String(text == null ? "" : text).split("\n").forEach(function(seg){
+    lines += Math.max(1, Math.ceil(displayWidth(seg) / Math.max(width - 1.2, 2)));
+  });
+  return lines;
+}
+function resolveCellStyle(sh, row, ri, ci, cell){
+  if(cell && typeof cell === "object" && cell.s) return cell.s;
+  var base = (sh.colStyles && sh.colStyles[ci]) || "text";
+  if(row && row.summary){
+    if(base === "money") return "moneyBold";
+    if(base === "moneyRed") return "totalMoneyRed";
+    if(base === "area") return "totalArea";
+    if(base === "date" || base === "center" || base === "int" ||
+       base === "pct" || base === "unit") return "totalCenter";
+    return "totalLabel";
+  }
+  var alt = row && row.alt != null ? row.alt : (ri % 2 === 1);
+  if(alt && XLSX_S[base + "Alt"] != null) return base + "Alt";
+  return base;
+}
 function sheetXml(sh){
   var headers = sh.headers, rows = sh.rows;
+  var headerRow = sheetHeaderRow(sh), dataStart = headerRow + 1;
   var lastCol = colName(headers.length - 1);
-  var lastRow = rows.length + 2;
+  var lastRow = sheetLastRow(sh);
+  var totalWidth = (sh.widths || []).reduce(function(a, w){ return a + w; }, 0) || 100;
+  var merges = ["A1:" + lastCol + "1", "A2:" + lastCol + "2"];
   /* worksheet 子元素顺序必须严格按 OOXML 规范，顺序不对 Excel/WPS 就报文件损坏 */
   var out = ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
     '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">',
-    '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>',
+    '<sheetPr>' +
+      (sh.tabColor ? '<tabColor rgb="FF' + sh.tabColor + '"/>' : '') +
+      '<pageSetUpPr fitToPage="1"/></sheetPr>',
     '<dimension ref="A1:' + lastCol + lastRow + '"/>',
-    '<sheetViews><sheetView workbookViewId="0"><pane ySplit="2" topLeftCell="A3" activePane="bottomLeft" state="frozen"/>' +
-    '<selection pane="bottomLeft" activeCell="A3" sqref="A3"/></sheetView></sheetViews>',
-    '<sheetFormatPr defaultRowHeight="20"/>'];
+    '<sheetViews><sheetView workbookViewId="0" showGridLines="0" zoomScale="' +
+      (sh.zoom || 95) + '"' + (sh.tabSelected ? ' tabSelected="1"' : '') + '>' +
+      (sh.freeze === false
+        ? '<selection activeCell="A1" sqref="A1"/>'
+        : '<pane ySplit="' + headerRow + '" topLeftCell="A' + dataStart +
+          '" activePane="bottomLeft" state="frozen"/>' +
+          '<selection pane="bottomLeft" activeCell="A' + dataStart +
+          '" sqref="A' + dataStart + '"/>') +
+      '</sheetView></sheetViews>',
+    '<sheetFormatPr defaultRowHeight="21"/>'];
   if(sh.widths){
     out.push('<cols>');
     sh.widths.forEach(function(w, i){
@@ -6994,61 +7145,140 @@ function sheetXml(sh){
     });
     out.push('</cols>');
   }
+  function styledRow(r, height, cellsXml){
+    return '<row r="' + r + '" ht="' + height + '" customHeight="1">' + cellsXml + '</row>';
+  }
+  function textCell(ref, style, text){
+    if(text === "" || text == null)
+      return '<c r="' + ref + '" s="' + XLSX_S[style] + '"/>';
+    return '<c r="' + ref + '" s="' + XLSX_S[style] + '" t="inlineStr"><is><t xml:space="preserve">' +
+      xmlEsc(text) + '</t></is></c>';
+  }
+  function bandRow(r, height, style, text){
+    var cells = "";
+    headers.forEach(function(_, ci){
+      cells += textCell(colName(ci) + r, style, ci === 0 ? text : "");
+    });
+    return styledRow(r, height, cells);
+  }
   out.push('<sheetData>');
-  out.push('<row r="1" ht="30" customHeight="1"><c r="A1" s="2" t="inlineStr"><is><t>' +
-    xmlEsc(sh.title) + '</t></is></c></row>');
-  out.push('<row r="2" ht="24" customHeight="1">');
-  headers.forEach(function(h, ci){
-    out.push('<c r="' + colName(ci) + '2" s="1" t="inlineStr"><is><t>' + xmlEsc(h) + '</t></is></c>');
-  });
-  out.push('</row>');
-  rows.forEach(function(row, ri){
-    var r = ri + 3;
-    var cells = Array.isArray(row) ? row : row.cells;
-    var bold = !Array.isArray(row) && row.bold;
-    out.push('<row r="' + r + '">');
-    cells.forEach(function(cell, ci){
-      if(cell === "" || cell == null) return;
-      var ref = colName(ci) + r;
-      var isMoney = sh.moneyCols && sh.moneyCols.indexOf(ci) >= 0;
-      var isDate = sh.dateCols && sh.dateCols.indexOf(ci) >= 0;
-      var isPct = sh.pctCols && sh.pctCols.indexOf(ci) >= 0;
-      var style = bold ? (isMoney ? 6 : 7) : isMoney ? 3 : isDate ? 4 : isPct ? 5 : 0;
-      if(typeof cell === "object" && cell.f){
-        if(typeof cell.v === "string")
-          out.push('<c r="' + ref + '" s="' + style + '" t="str"><f>' + xmlEsc(cell.f) +
-            '</f><v>' + xmlEsc(cell.v) + '</v></c>');
-        else
-          out.push('<c r="' + ref + '" s="' + style + '"><f>' + xmlEsc(cell.f) + '</f>' +
-            (typeof cell.v === "number" && isFinite(cell.v) ? '<v>' + cell.v + '</v>' : '') + '</c>');
-      } else if(typeof cell === "object" && cell.date){
-        var serial = excelSerial(cell.date);
-        if(serial != null) out.push('<c r="' + ref + '" s="4"><v>' + serial + '</v></c>');
-      } else if(typeof cell === "number" && isFinite(cell)){
-        out.push('<c r="' + ref + '" s="' + style + '"><v>' + cell + '</v></c>');
-      } else {
-        out.push('<c r="' + ref + '" s="' + style + '" t="inlineStr"><is><t xml:space="preserve">' +
-          xmlEsc(cell) + '</t></is></c>');
+  out.push(bandRow(1, sh.titleHeight || 32, "title", sh.title));
+  out.push(bandRow(2, estimateLines(sh.subtitle || "", totalWidth) > 1 ? 34 : 20,
+    "subtitle", sh.subtitle || ""));
+  if(sh.kpis){
+    var labelCells = "", valueCells = "";
+    sh.kpis.forEach(function(kpi){
+      if(kpi.to > kpi.from){
+        merges.push(colName(kpi.from) + "3:" + colName(kpi.to) + "3");
+        merges.push(colName(kpi.from) + "4:" + colName(kpi.to) + "4");
+      }
+      for(var ci = kpi.from; ci <= kpi.to; ci++){
+        labelCells += textCell(colName(ci) + "3", "kpiLabel", ci === kpi.from ? kpi.label : "");
+        valueCells += textCell(colName(ci) + "4",
+          kpi.red ? "kpiValueRed" : "kpiValue", ci === kpi.from ? kpi.value : "");
       }
     });
-    out.push('</row>');
+    out.push(styledRow(3, 18, labelCells));
+    out.push(styledRow(4, 27, valueCells));
+    out.push(bandRow(5, 7, "subtitle", ""));
+  }
+  var headerLines = 1;
+  headers.forEach(function(h, ci){
+    headerLines = Math.max(headerLines,
+      estimateLines(h, (sh.widths && sh.widths[ci]) || 14));
+  });
+  var headerCells = "";
+  headers.forEach(function(h, ci){
+    headerCells += textCell(colName(ci) + headerRow, "header", h);
+  });
+  out.push(styledRow(headerRow, Math.min(46, Math.max(30, headerLines * 15 + 13)), headerCells));
+  rows.forEach(function(row, ri){
+    var r = dataStart + ri;
+    var cells = Array.isArray(row) ? row : row.cells;
+    if(!Array.isArray(row) && (row.footnote || row.span)){
+      var noteText = cells[0] || "";
+      merges.push("A" + r + ":" + lastCol + r);
+      var noteHeight = Math.min(64, Math.max(24,
+        estimateLines(noteText, totalWidth) * 15 + 9));
+      out.push(bandRow(r, noteHeight, row.footnote ? "footnote" : (row.style || "spanOk"), noteText));
+      return;
+    }
+    var lines = 1;
+    cells.forEach(function(cell, ci){
+      var text = null;
+      if(typeof cell === "string") text = cell;
+      else if(cell && typeof cell === "object" && typeof cell.t === "string") text = cell.t;
+      if(text) lines = Math.max(lines,
+        estimateLines(text, (sh.widths && sh.widths[ci]) || 14));
+    });
+    var height = (!Array.isArray(row) && row.height) ||
+      Math.min(sh.maxRowHeight || 110,
+        Math.max(sh.minRowHeight || 23, lines * 15 + 8));
+    var cellsXml = "";
+    headers.forEach(function(_, ci){
+      var cell = cells[ci];
+      var ref = colName(ci) + r;
+      var style = resolveCellStyle(sh, Array.isArray(row) ? null : row, ri, ci, cell);
+      var sIdx = XLSX_S[style] != null ? XLSX_S[style] : XLSX_S.text;
+      if(cell === "" || cell == null){
+        cellsXml += '<c r="' + ref + '" s="' + sIdx + '"/>';
+      } else if(typeof cell === "object" && cell.f){
+        if(typeof cell.v === "string")
+          cellsXml += '<c r="' + ref + '" s="' + sIdx + '" t="str"><f>' + xmlEsc(cell.f) +
+            '</f><v>' + xmlEsc(cell.v) + '</v></c>';
+        else
+          cellsXml += '<c r="' + ref + '" s="' + sIdx + '"><f>' + xmlEsc(cell.f) + '</f>' +
+            (typeof cell.v === "number" && isFinite(cell.v) ? '<v>' + cell.v + '</v>' : '') + '</c>';
+      } else if(typeof cell === "object" && cell.date){
+        var serial = excelSerial(cell.date);
+        cellsXml += serial != null
+          ? '<c r="' + ref + '" s="' + sIdx + '"><v>' + serial + '</v></c>'
+          : '<c r="' + ref + '" s="' + sIdx + '"/>';
+      } else if(typeof cell === "object" && typeof cell.t === "string"){
+        cellsXml += textCell(ref, style, cell.t);
+      } else if(typeof cell === "object" && typeof cell.v === "number"){
+        cellsXml += '<c r="' + ref + '" s="' + sIdx + '"><v>' + cell.v + '</v></c>';
+      } else if(typeof cell === "number" && isFinite(cell)){
+        cellsXml += '<c r="' + ref + '" s="' + sIdx + '"><v>' + cell + '</v></c>';
+      } else {
+        cellsXml += textCell(ref, style, cell);
+      }
+    });
+    out.push(styledRow(r, height, cellsXml));
   });
   out.push('</sheetData>');
-  /* 规范顺序：autoFilter → mergeCells → conditionalFormatting → printOptions → pageMargins → pageSetup */
-  if(rows.length) out.push('<autoFilter ref="A2:' + lastCol + lastRow + '"/>');
-  if(headers.length > 1)
-    out.push('<mergeCells count="1"><mergeCell ref="A1:' + lastCol + '1"/></mergeCells>');
+  /* 规范顺序：autoFilter → mergeCells → conditionalFormatting → printOptions → pageMargins → pageSetup → headerFooter */
+  var dataCount = rows.length;
+  for(var di = 0; di < rows.length; di++){
+    if(!Array.isArray(rows[di]) && (rows[di].summary || rows[di].footnote || rows[di].span)){
+      dataCount = di; break;
+    }
+  }
+  if(sh.filter !== false && dataCount > 0)
+    out.push('<autoFilter ref="A' + headerRow + ':' + lastCol +
+      (dataStart + dataCount - 1) + '"/>');
+  (sh.merges || []).forEach(function(m){ merges.push(m); });
+  if(merges.length){
+    out.push('<mergeCells count="' + merges.length + '">');
+    merges.forEach(function(m){ out.push('<mergeCell ref="' + m + '"/>'); });
+    out.push('</mergeCells>');
+  }
   (sh.condFormats || []).forEach(function(cf){
-    /* 空表时范围会变成 K3:K2 这种无效范围，必须跳过；priority 全工作簿唯一 */
     var m = String(cf.range || "").match(/^[A-Z]+(\d+):[A-Z]+(\d+)$/);
     if(!rows.length || !m || +m[2] < +m[1]) return;
     out.push('<conditionalFormatting sqref="' + cf.range + '"><cfRule type="expression" dxfId="' +
       (cf.dxf || 0) + '" priority="' + (XLSX_CF_PRIORITY++) + '"><formula>' +
       xmlEsc(cf.formula) + '</formula></cfRule></conditionalFormatting>');
   });
-  out.push('<printOptions horizontalCentered="1"/>');
-  out.push('<pageMargins left="0.35" right="0.35" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>');
-  out.push('<pageSetup orientation="landscape" paperSize="9" fitToWidth="1" fitToHeight="0"/>');
+  out.push('<printOptions horizontalCentered="1"' +
+    (sh.verticalCentered ? ' verticalCentered="1"' : '') + '/>');
+  var mg = sh.margins || {left: 0.3, right: 0.3, top: 0.45, bottom: 0.45};
+  out.push('<pageMargins left="' + mg.left + '" right="' + mg.right + '" top="' + mg.top +
+    '" bottom="' + mg.bottom + '" header="0.2" footer="0.2"/>');
+  out.push('<pageSetup orientation="' + (sh.orientation || "landscape") +
+    '" paperSize="9" fitToWidth="1" fitToHeight="' + (sh.fitToHeight || 0) + '"/>');
+  out.push('<headerFooter><oddFooter>' +
+    xmlEsc("&C商铺合同管理 · 第 &P 页 / 共 &N 页") + '</oddFooter></headerFooter>');
   out.push('</worksheet>');
   return out.join("");
 }
@@ -7067,7 +7297,10 @@ function xlsxSheetName(name, used){
 function buildXlsx(sheets){
   XLSX_CF_PRIORITY = 1;
   var usedNames = {};
-  sheets.forEach(function(sh){ sh.name = xlsxSheetName(sh.name, usedNames); });
+  sheets.forEach(function(sh, i){
+    sh.name = xlsxSheetName(sh.name, usedNames);
+    sh.tabSelected = i === 0;
+  });
   var contentTypes = ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
     '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">',
     '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>',
@@ -7082,19 +7315,19 @@ function buildXlsx(sheets){
   var workbook = ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
     '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
     'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
-    '<bookViews><workbookView xWindow="0" yWindow="0" windowWidth="18000" windowHeight="9000"/></bookViews><sheets>'];
+    '<bookViews><workbookView xWindow="0" yWindow="0" windowWidth="18000" windowHeight="9000" activeTab="0"/></bookViews><sheets>'];
   sheets.forEach(function(sh, i){
     workbook.push('<sheet name="' + xmlEsc(sh.name) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>');
   });
   workbook.push('</sheets><definedNames>');
   sheets.forEach(function(sh, i){
     var lastCol = colName(sh.headers.length - 1);
-    var lastRow = sh.rows.length + 2;
     var quoted = "'" + xmlEsc(sh.name.replace(/'/g, "''")) + "'";
-    workbook.push('<definedName name="_xlnm.Print_Titles" localSheetId="' + i + '">' +
-      quoted + '!$1:$2</definedName>');
+    if(sh.printTitles !== false)
+      workbook.push('<definedName name="_xlnm.Print_Titles" localSheetId="' + i + '">' +
+        quoted + '!$' + sheetHeaderRow(sh) + ':$' + sheetHeaderRow(sh) + '</definedName>');
     workbook.push('<definedName name="_xlnm.Print_Area" localSheetId="' + i + '">' +
-      quoted + '!$A$1:$' + lastCol + '$' + lastRow + '</definedName>');
+      quoted + '!$A$1:$' + lastCol + '$' + sheetLastRow(sh) + '</definedName>');
   });
   /* 打开时让 Excel/WPS 按公式重算，避免缓存值和公式结果类型不一致 */
   workbook.push('</definedNames><calcPr calcId="124519" fullCalcOnLoad="1"/></workbook>');
@@ -7124,314 +7357,583 @@ function buildXlsx(sheets){
 function F(formula, value){ return {f: formula, v: value}; }
 function D(isoDate){ return isoDate ? {date: isoDate} : ""; }
 function exportExcel(){
-  if(!contracts.length){ toast("还没有合同，先添加一家再导出"); return; }
+  if(!contracts.length){ toast("还没有合同，先添加一家再导出"); return;}
   var t = today();
   var dateStr = fmtDate(t);
+  var monthKey = t.getFullYear() + "-" + pad2(t.getMonth() + 1);
+  function money2(n){
+    var v = Math.round(num(n) * 100) / 100;
+    var s = Math.abs(v).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    return (v < 0? "-¥": "¥") + s;
+  }
+  function trunc(s, n){
+    s = String(s || "");
+    return s.length > n? s.slice(0, n) + "…": s;
+  }
+/* 现行单价：按天计租取日单价，其余按本月月租金折算 */
+  function currentUnitPrice(c){
+    var stages = stagesOf(c), i, f, to;
+    for(i = 0; i < stages.length; i++){
+      f = parseDate(stages[i].from); to = parseDate(stages[i].to);
+      if(f && to && t >= f && t <= to && stages[i].daily) return stages[i].daily;
+    }
+    if(stages.length && stages[stages.length - 1].daily &&
+      t > parseDate(stages[stages.length - 1].to))
+    return stages[stages.length - 1].daily;
+    if(num(c.dailyRate)) return num(c.dailyRate);
+    if(num(c.area))
+    return Math.round(monthlyAt(c, t) / num(c.area) / daysInMonthOf(t) * 100) / 100;
+    return 0;
+  }
+  /* 本月应收：本月租金＋物业费（和页面月度核对同一口径，不含水电和扣点） */
+  function monthDueAmount(c){
+    var due = reconDueFor(c, monthKey);
+    return round2(due.rent + due.property);
+  }
+/* 下一笔收款：今天之后最近一笔未收清，同日租金与物业费合并 */
+  function nextCollection(c){
+    var future = paymentSchedule(c).concat(propertySchedule(c))
+      .filter(function(p){ return p.due > t && p.remaining > 0.005;})
+      .sort(function(a, b){ return a.due - b.due;});
+    if(!future.length) return null;
+    var due = future[0].due, amount = 0, kinds = [];
+    future.forEach(function(p){
+        if(iso(p.due)!== iso(due)) return;
+        amount += p.remaining;
+        var kind = p.kind === "property"? "物业费": "租金";
+        if(kinds.indexOf(kind) < 0) kinds.push(kind);
+      });
+    return {due: due, amount: round2(amount), kinds: kinds.join("＋")};
+  }
+  function watchSummaryText(c){
+    var open = allWatchItems(c).open;
+    var focus = open.filter(function(it){ return it.level!== "low";});
+    var high = open.filter(function(it){ return it.level === "high";}).length;
+    var medium = open.filter(function(it){ return it.level === "medium";}).length;
+    var text;
+    if(focus.length){
+      text = focus.slice(0, 3).map(function(it){
+          var label = it.title && it.title!== it.category
+            ? it.title: it.category + "：" + trunc(it.text, 42);
+          return (it.level === "high" ? "紧急｜" : "重要｜") + label;
+        }).join("\n");
+      if(focus.length > 3) text += "\n另有 " + (focus.length - 3) + " 项见「管理关注」附表";
+    } else if(open.length){
+      text = "暂无紧急/重要事项（另有 " + open.length + " 项一般关注）";
+    } else {
+      text = "暂无";
+    }
+    return {text: text, high: high, medium: medium};
+  }
 
-  var overviewRows = [], stepRows = [], reminderRows = [], reconRows = [], clauseRows = [], keyDateRows = [],
-      reportRows = [], utilityRows = [], depositRows = [], mismatchRows = [],
-      arrearsRows = [], receiptRows = [], watchRows = [];
+  var archiveRows = [], stepRows = [], reminderRows = [], reconRows = [], clauseRows = [],
+  keyDateRows = [], reportRows = [], utilityRows = [], depositRows = [],
+  mismatchRows = [], arrearsRows = [], receiptRows = [], watchRows = [];
+  var leaderRows = [], totalArea = 0, totalMonthDue = 0, totalArrears = 0,
+  arrearsShops = 0, totalHigh = 0, totalMedium = 0, nextOverall = null;
 
   contracts.forEach(function(c){
-    var nxt = nextUnpaid(c);
-    var dinfo = depositInfo(c);
-    var r = overviewRows.length + 3;
-    var area = num(c.area);
-    var price = c.propertyUnitPrice === "" || c.propertyUnitPrice == null ? 10 : num(c.propertyUnitPrice);
-    var unit = c.propertyUnit || "perSqmMonth";
-    var propFormula, propValue = propertyMonthlyAmount(c);
-    if(num(c.propertyMonthly)) propFormula = null;
-    else if(unit === "perSqmMonth") propFormula = "F" + r + "*" + price;
-    else if(unit === "perSqmYear") propFormula = "F" + r + "*" + price + "/12";
-    else if(unit === "yearlyFixed") propFormula = price + "/12";
-    else propFormula = String(price);
-    var months = c.depositMonths === "" || c.depositMonths == null ? 2 : num(c.depositMonths);
-    var nxtProp = nextPropertyUnpaid(c);
-    var propStart = propertyStartDate(c);
-    overviewRows.push([c.shop, c.address || "", c.tenant, c.tenantPhone || "", c.landlord || "",
-      area || "", D(c.start), D(c.end), c.freeRent || "",
-      Math.round(monthlyAt(c, t) * 100) / 100,
-      rentCycleText(c), advanceText(c),
-      nxt ? D(iso(nxt.due)) : "", nxt ? nxt.amount : "",
-      propFormula ? F(propFormula, propValue) : propValue,
-      months, F("P" + r + "*J" + r, Math.round(months * monthlyAt(c, t) * 100) / 100),
-      dinfo.received, reportRuleText(c),
-      num(c.percentageThreshold) || "", c.percentageRate ? num(c.percentageRate) / 100 : "",
-      renewalNoticeDeadline(c) ? D(iso(renewalNoticeDeadline(c))) : "",
-      propStart ? propStart.getFullYear() + "-" + pad2(propStart.getMonth() + 1) : "",
-      propertyCycleText(c),
-      propertyAdvanceText(c),
-      nxtProp ? D(iso(nxtProp.due)) : "", nxtProp ? nxtProp.amount : "",
-      collectModeText(c), arrearsOf(c).total, arrearsOf(c).rent, arrearsOf(c).property,
-      nxt ? nxt.received : "", nxt ? nxt.remaining : "",
-      nxtProp ? nxtProp.received : "", nxtProp ? nxtProp.remaining : ""]);
+      var arr = arrearsOf(c);
+      var monthDue = monthDueAmount(c);
+      var next = nextCollection(c);
+      var watch = watchSummaryText(c);
+      totalArea += num(c.area);
+      totalMonthDue = round2(totalMonthDue + monthDue);
+      totalArrears = round2(totalArrears + arr.total);
+      if(arr.total > 0.005) arrearsShops++;
+      totalHigh += watch.high; totalMedium += watch.medium;
+      if(next && (!nextOverall || next.due < nextOverall.due))
+      nextOverall = {due: next.due, amount: next.amount, shops: [c.shop]};
+      else if(next && nextOverall && iso(next.due) === iso(nextOverall.due)){
+        nextOverall.amount = round2(nextOverall.amount + next.amount);
+        nextOverall.shops.push(c.shop);
+      }
+      var shopText = c.shop;
+      if(c.tenant && shopText.indexOf(c.tenant) < 0 && c.tenant.indexOf(shopText) < 0)
+      shopText += "\n" + c.tenant;
+      leaderRows.push([
+          shopText,
+          num(c.area) || "",
+          currentUnitPrice(c) || "",
+          D(c.end),
+          monthDue,
+          arr.total > 0.005 ? {v: arr.total, s: "moneyRed"} : {t: "—", s: "center"},
+          next? iso(next.due) + "\n" + money2(next.amount) + " · " + next.kinds
+            : "—\n合同期内无下一笔",
+          watch.text
+        ]);
 
-    arrearsOf(c).items.forEach(function(p){
-      arrearsRows.push([c.shop, c.tenant, collectModeText(c),
-        p.kind === "property" ? "物业费" : "租金",
-        iso(p.periodStart) + " 至 " + iso(p.periodEnd), D(iso(p.due)),
-        p.amount, p.received, p.remaining, monthlyRemainingText(p),
-        daysBetween(t, p.due) < 0 ? "逾期 " + (-daysBetween(t, p.due)) + " 天" : "已到应收日"]);
-    });
-    (c.receiptLog || []).slice().sort(function(a, b){
-      return String(a.date || "") < String(b.date || "") ? -1 : 1;
-    }).forEach(function(r){
-      var sched = r.kind === "property" ? propertySchedule(c) : paymentSchedule(c);
-      var per = sched.filter(function(x){ return x.key === r.key; })[0];
-      receiptRows.push([c.shop, r.kind === "property" ? "物业费" : "租金",
-        per ? iso(per.periodStart) + " 至 " + iso(per.periodEnd) : r.key,
-        r.date ? D(r.date) : "", num(r.amount), r.payer || "", r.method || "", r.note || ""]);
+      var dinfo = depositInfo(c);
+      var r = archiveRows.length + 4;
+      var price = c.propertyUnitPrice === "" || c.propertyUnitPrice == null
+        ? 10: num(c.propertyUnitPrice);
+      var unit = c.propertyUnit || "perSqmMonth";
+      var propFormula, propValue = propertyMonthlyAmount(c);
+      if(num(c.propertyMonthly)) propFormula = null;
+      else if(unit === "perSqmMonth") propFormula = "C" + r + "*" + price;
+      else if(unit === "perSqmYear") propFormula = "C" + r + "*" + price + "/12";
+      else if(unit === "yearlyFixed") propFormula = price + "/12";
+      else propFormula = String(price);
+      var months = c.depositMonths === "" || c.depositMonths == null
+        ? 2: num(c.depositMonths);
+      var pctText = num(c.percentageRate)
+        ? c.percentageRate + "%" + (num(c.percentageThreshold)
+          ? "（门槛 " + money2(num(c.percentageThreshold)) + "）": "")
+        : (c.percentageNote? trunc(c.percentageNote, 30): "无");
+      archiveRows.push([
+          c.shop + (c.address? "\n" + c.address: ""),
+          c.tenant + (c.tenantPhone? "\n" + c.tenantPhone: ""),
+          num(c.area) || "", D(c.start), D(c.end), c.freeRent || "",
+          Math.round(monthlyAt(c, t) * 100) / 100,
+          collectModeOf(c) === "natural"? "自然季付＋半年物业": "按起租日季付，提前 1 月",
+          propFormula? F(propFormula, propValue): propValue,
+          dinfo.expected, dinfo.received, pctText, reportRuleText(c) || "无",
+          renewalNoticeDeadline(c)? D(iso(renewalNoticeDeadline(c))): ""
+        ]);
+
+      arr.items.forEach(function(p){
+          var overdueDays = -daysBetween(t, p.due);
+          arrearsRows.push([c.shop, p.kind === "property"? "物业费": "租金",
+              iso(p.periodStart) + " 至 " + iso(p.periodEnd), D(iso(p.due)),
+              p.amount, p.received, {v: p.remaining, s: "moneyRed"},
+              {t: overdueDays > 0? "逾期 " + overdueDays + " 天": "今日到期",
+                s: overdueDays > 0? "statusRed": "statusAmber"},
+              monthlyRemainingText(p)]);
+        });
+      (c.receiptLog || []).slice().sort(function(a, b){
+          return String(a.date || "") < String(b.date || "")? -1: 1;
+        }).forEach(function(rec){
+          var sched = rec.kind === "property"? propertySchedule(c): paymentSchedule(c);
+          var per = sched.filter(function(x){ return x.key === rec.key;})[0];
+          receiptRows.push([c.shop, rec.kind === "property"? "物业费": "租金",
+              per? iso(per.periodStart) + " 至 " + iso(per.periodEnd): rec.key,
+              rec.date? D(rec.date): "", num(rec.amount), rec.payer || "",
+              rec.method || "", rec.note || ""]);
+        });
+
+      rentSegments(c).forEach(function(s, i, segArr){
+          var sr = stepRows.length + 4;
+          var cycle = collectModeOf(c) === "natural"? 3: (parseInt(c.cycleMonths, 10) || 1);
+          var diff = i? Math.round((s.monthly - segArr[i-1].monthly) * 100) / 100: 0;
+          var isCurrent = t >= s.from && t <= s.to;
+          stepRows.push([c.shop, "第" + (i + 1) + "段", D(iso(s.from)), D(iso(s.to)), s.monthly,
+              F("E" + sr + "*12", s.monthly * 12),
+              F("E" + sr + "*" + cycle, s.monthly * cycle),
+              i? F("E" + sr + "-E" + (sr - 1), diff): "",
+              i && segArr[i-1].monthly
+                ? F("IF(E" + (sr - 1) + "=0,0,H" + sr + "/E" + (sr - 1) + ")",
+                diff / segArr[i-1].monthly): "",
+              isCurrent? {t: "当前阶段", s: "statusGreen"}: ""]);
+        });
+
+      paymentSchedule(c).concat(propertySchedule(c)).forEach(function(p){
+          if(p.remaining > 0.005 && daysBetween(t, p.due) > 0 && daysBetween(t, p.due) <= 90)
+          reminderRows.push([p.kind === "property" ? "物业费" : "租金", c.shop, D(iso(p.due)),
+              iso(p.periodStart) + " 至 " + iso(p.periodEnd), p.amount, p.received, p.remaining,
+              {t: dueState(daysBetween(t, p.due)).label + (p.partial ? " · 已收一部分" : ""),
+                s: daysBetween(t, p.due) <= 7 ? "statusAmber" : undefined},
+              monthlyRemainingText(p)]);
+        });
+      reportPeriods(c).forEach(function(p){
+          if(p.submitted ? daysBetween(t, p.due) < -365 : daysBetween(t, p.due) > 90) return;
+          var pev = percentageEval(c, p.revenue,
+            c.reportCycle === "quarterly" ? 3 : 1, monthlyAt(c, p.periodStart));
+          var rec = (c.reports && c.reports[p.key]) || {};
+          reportRows.push([c.shop, p.label, D(iso(p.due)),
+              {t: p.submitted ? "已交" : "待交", s: p.submitted ? "statusGreen" : "statusRed"},
+              p.submittedDate ? D(p.submittedDate) : "", p.revenue === "" ? "" : num(p.revenue),
+              pev ? (pev.reached ? "达到扣点门槛" : "未达门槛，固定租金") : "",
+              pev && pev.estimate ? pev.estimate : "", rec.source || ""]);
+          if(!p.submitted && daysBetween(t, p.due) > 0 && daysBetween(t, p.due) <= 90)
+          reminderRows.push(["营业报表", c.shop, D(iso(p.due)), p.label, "", "", "",
+              {t: "待交", s: "statusAmber"}, ""]);
+        });
+      if(!c.reportCycle){
+        revenueEntriesOf(c).forEach(function(e){
+            var pev2 = percentageEval(c, e.revenue, e.months,
+              monthlyAt(c, parseDate(e.key) || t));
+            reportRows.push([c.shop, e.label, "",
+                {t: e.submitted ? "已交" : "待交", s: e.submitted ? "statusGreen" : "statusRed"},
+                e.submittedDate ? D(e.submittedDate) : "", e.revenue,
+                pev2 ? (pev2.reached ? "达到扣点门槛" : "未达门槛，固定租金") : "",
+                pev2 && pev2.estimate ? pev2.estimate : "", e.source || ""]);
+          });
+      }
+      keyDateEvents(c).forEach(function(e){
+          if(daysBetween(t, e.date) < -30) return;
+          keyDateRows.push([D(iso(e.date)), c.shop, e.type, e.label, e.amount || "",
+              daysBetween(t, e.date)]);
+        });
+      utilityRecords(c).forEach(function(rec){
+          var ur = utilityRows.length + 4;
+          utilityRows.push([c.shop, rec.month, num(rec.water) || "", num(rec.electric) || "",
+              num(rec.gasAc) || "", num(rec.other) || "",
+              F("SUM(C" + ur + ":F" + ur + ")", utilityTotal(rec)),
+              rec.reading || "", rec.due ? D(rec.due) : "",
+              {t: rec.paid ? "已收" : "待收", s: rec.paid ? "statusGreen" : "statusRed"},
+              rec.payer || ""]);
+          if(!rec.paid && rec.due && daysBetween(t, parseDate(rec.due)) > 0 &&
+            daysBetween(t, parseDate(rec.due)) <= 90)
+          reminderRows.push(["水电费", c.shop, D(rec.due), rec.month, utilityTotal(rec), 0,
+              utilityTotal(rec), {t: dueState(daysBetween(t, parseDate(rec.due))).label},
+              rec.month + "还欠 " + money2(utilityTotal(rec))]);
+        });
+
+      var dr = depositRows.length + 4;
+      var depositNotes = [];
+      if(c.depositRefundTerms) depositNotes.push("退还条件：" + c.depositRefundTerms);
+      if(c.depositDeductionCases) depositNotes.push("扣款情形：" + c.depositDeductionCases);
+      if(c.depositDeductions) depositNotes.push("扣款记录：" + c.depositDeductions);
+      depositRows.push([c.shop, c.tenant, months, Math.round(monthlyAt(c, t) * 100) / 100,
+          F("C" + dr + "*D" + dr, Math.round(months * monthlyAt(c, t) * 100) / 100),
+          dinfo.received,
+          F("F" + dr + "-E" + dr,
+            Math.round((dinfo.received - months * monthlyAt(c, t)) * 100) / 100),
+          {t: dinfo.shortfall > 0 ? "未足额" : "已足额",
+            s: dinfo.shortfall > 0 ? "statusRed" : "statusGreen"},
+          c.depositReceivedDate ? D(c.depositReceivedDate) : "", c.depositPayer || "",
+          dinfo.topUp || "", c.depositRefundDate ? D(c.depositRefundDate) : "",
+          {t: c.depositRefunded ? "已退" : "未退",
+            s: c.depositRefunded ? "statusGreen" : undefined},
+          depositNotes.join("；")]);
+
+      derivedClauses(c).forEach(function(cl){
+          if(cl.text || cl.trigger || cl.amount || cl.ref)
+          clauseRows.push([c.shop, cl.category, cl.text || "", cl.trigger || "",
+              cl.amount || "", cl.ref || "", cl.remindDate ? D(cl.remindDate) : ""]);
+        });
+      mismatchRecords(c).forEach(function(m){
+          mismatchRows.push([c.shop, m.kind,
+              fmtShort(m.p.periodStart) + " 至 " + fmtShort(m.p.periodEnd),
+              c.tenant, m.rec.payer || "", m.rec.invoiceTitle || "",
+              m.p.remaining > 0.005 ? m.p.remaining : (num(m.rec.amount) || m.p.amount || ""),
+              {t: "合同/付款/发票不一致", s: "statusRed"}]);
+        });
+      var watchAll = allWatchItems(c);
+      watchAll.open.concat(watchAll.done).forEach(function(it){
+          var wd = parseDate(it.dueDate);
+          watchRows.push({
+              cells: [
+                {t: watchLevelText(it.level),
+                  s: it.level === "high" ? "levelHigh"
+                    : it.level === "low" ? "levelLow" : "levelMedium"},
+                c.shop, it.category,
+                (it.title && it.title !== it.category ? it.title + "：" : "") + it.text,
+                wd ? D(iso(wd)) : "", wd ? (it.dateLabel || "提醒日") : "",
+                wd ? daysBetween(t, wd) : "",
+                {t: it.status === "done" ? "已处理" : "待处理",
+                  s: it.status === "done" ? "statusGreen" : "statusAmber"}
+              ],
+              sortDone: it.status === "done" ? 1 : 0,
+              sortLevel: watchLevelRank(it.level),
+              sortDate: it.dueDate || "9999-12-31"
+            });
+        });
+
+      var monthsSet = {};
+      Object.keys(c.recon || {}).forEach(function(m){ monthsSet[m] = true; });
+      monthsSet[reconMonth] = true;
+      Object.keys(monthsSet).sort().forEach(function(month){
+          var due = reconDueFor(c, month);
+          var rec = (c.recon && c.recon[month]) || {};
+          var st = reconStatus(c, due, rec);
+          var mm = paymentMismatch(c, {payer: rec.payer, invoiceTitle: rec.invoiceTitle});
+          var rr = reconRows.length + 4;
+          reconRows.push([month, c.shop, due.rent, due.property, due.utilities,
+              F("SUM(C" + rr + ":E" + rr + ")", due.total),
+              rec.received === "" || rec.received == null ? "" : num(rec.received),
+              rec.invoiced === "" || rec.invoiced == null ? "" : num(rec.invoiced),
+              F("IF(G" + rr + '="", "", G' + rr + "-F" + rr + ")",
+                rec.received === "" || rec.received == null ? "" : st.diff),
+              rec.payer || "", rec.invoiceTitle || "",
+              st.label + (mm ? "；合同/付款/发票不一致" : ""),
+              due.rentDuePassed ? due.rentRemaining : "",
+              due.propertyDuePassed ? due.propertyRemaining : ""]);
+        });
     });
 
-    rentSegments(c).forEach(function(s, i, arr){
-      var sr = stepRows.length + 3;
-      var cycle = collectModeOf(c) === "natural" ? 3 : (parseInt(c.cycleMonths, 10) || 1);
-      var diff = i ? Math.round((s.monthly - arr[i-1].monthly) * 100) / 100 : 0;
-      stepRows.push([c.shop, "第" + (i + 1) + "段", D(iso(s.from)), D(iso(s.to)), s.monthly,
-        F("E" + sr + "*12", s.monthly * 12),
-        F("E" + sr + "*" + cycle, s.monthly * cycle),
-        i ? F("E" + sr + "-E" + (sr - 1), diff) : "",
-        i && arr[i-1].monthly ? F("IF(E" + (sr - 1) + "=0,0,H" + sr + "/E" + (sr - 1) + ")",
-          diff / arr[i-1].monthly) : "",
-        t >= s.from && t <= s.to ? "当前阶段" : ""]);
+  arrearsRows.sort(function(a, b){
+      var da = a[3].date || "", db = b[3].date || "";
+      return da < db ? -1 : da > db ? 1 : (a[0] < b[0] ? -1 : 1);
     });
-
-    paymentSchedule(c).forEach(function(p){
-      if(p.remaining > 0.005 && daysBetween(t, p.due) <= 90)
-        reminderRows.push(["租金", c.shop, c.tenant, D(iso(p.due)),
-          iso(p.periodStart) + " 至 " + iso(p.periodEnd), p.amount, p.received, p.remaining,
-          monthlyRemainingText(p),
-          dueState(daysBetween(t, p.due)).label + (p.partial ? " · 已收一部分" : "")]);
-    });
-    propertySchedule(c).forEach(function(p){
-      if(p.remaining > 0.005 && daysBetween(t, p.due) <= 90)
-        reminderRows.push(["物业费", c.shop, c.tenant, D(iso(p.due)),
-          iso(p.periodStart) + " 至 " + iso(p.periodEnd), p.amount, p.received, p.remaining,
-          monthlyRemainingText(p),
-          dueState(daysBetween(t, p.due)).label + (p.partial ? " · 已收一部分" : "")]);
-    });
-    reportPeriods(c).forEach(function(p){
-      var pev = percentageEval(c, p.revenue, c.reportCycle === "quarterly" ? 3 : 1, monthlyAt(c, p.periodStart));
-      var rec = (c.reports && c.reports[p.key]) || {};
-      reportRows.push([c.shop, p.label, D(iso(p.due)), p.submitted ? "已交" : "待交",
-        p.submittedDate ? D(p.submittedDate) : "", p.revenue === "" ? "" : num(p.revenue),
-        pev ? (pev.reached ? "达到扣点门槛" : "未达门槛，固定租金") : "",
-        pev && pev.estimate ? pev.estimate : "", rec.source || ""]);
-      if(!p.submitted && daysBetween(t, p.due) <= 90)
-        reminderRows.push(["营业收入报表", c.shop, c.tenant, D(iso(p.due)), p.label, "", "", "", "",
-          daysBetween(t, p.due) < 0 ? "已逾期未交" : "待交"]);
-    });
-    if(!c.reportCycle){
-      revenueEntriesOf(c).forEach(function(e){
-        var pev2 = percentageEval(c, e.revenue, e.months, monthlyAt(c, parseDate(e.key) || t));
-        reportRows.push([c.shop, e.label, "", e.submitted ? "已交" : "待交",
-          e.submittedDate ? D(e.submittedDate) : "", e.revenue,
-          pev2 ? (pev2.reached ? "达到扣点门槛" : "未达门槛，固定租金") : "",
-          pev2 && pev2.estimate ? pev2.estimate : "", e.source || ""]);
-      });
-    }
-    keyDateEvents(c).forEach(function(e){
-      keyDateRows.push([D(iso(e.date)), c.shop, e.type, e.label, e.amount || "",
-        daysBetween(t, e.date), c.remarks || ""]);
-    });
-    utilityRecords(c).forEach(function(rec){
-      var ur = utilityRows.length + 3;
-      utilityRows.push([c.shop, rec.month, num(rec.water) || "", num(rec.electric) || "",
-        num(rec.gasAc) || "", num(rec.other) || "",
-        F("SUM(C" + ur + ":F" + ur + ")", utilityTotal(rec)),
-        rec.reading || "", rec.due ? D(rec.due) : "", rec.paid ? "已收" : "待收", rec.payer || ""]);
-      if(!rec.paid && rec.due && daysBetween(t, parseDate(rec.due)) <= 90)
-        reminderRows.push(["水电费", c.shop, c.tenant, D(rec.due), rec.month, utilityTotal(rec), 0,
-          utilityTotal(rec), rec.month + "还欠 " + money(utilityTotal(rec)),
-          dueState(daysBetween(t, parseDate(rec.due))).label]);
-    });
-
-    var dr = depositRows.length + 3;
-    depositRows.push([c.shop, c.tenant, months, Math.round(monthlyAt(c, t) * 100) / 100,
-      F("C" + dr + "*D" + dr, Math.round(months * monthlyAt(c, t) * 100) / 100),
-      dinfo.received,
-      F("F" + dr + "-E" + dr, Math.round((dinfo.received - months * monthlyAt(c, t)) * 100) / 100),
-      dinfo.shortfall > 0 ? "未足额" : "已足额",
-      c.depositReceivedDate ? D(c.depositReceivedDate) : "", c.depositPayer || "",
-      dinfo.topUp || "", c.depositRefundDate ? D(c.depositRefundDate) : "",
-      c.depositRefunded ? "已退" : "未退",
-      c.depositRefundTerms || "", c.depositDeductionCases || "", c.depositDeductions || ""]);
-
-    derivedClauses(c).forEach(function(cl){
-      if(cl.text || cl.trigger || cl.amount || cl.ref)
-        clauseRows.push([c.shop, cl.category, cl.text || "", cl.trigger || "", cl.amount || "",
-          cl.ref || "", cl.remindDate ? D(cl.remindDate) : ""]);
-    });
-    mismatchRecords(c).forEach(function(m){
-      mismatchRows.push([c.shop, m.kind, fmtShort(m.p.periodStart) + " 至 " + fmtShort(m.p.periodEnd),
-        c.tenant, m.rec.payer || "", m.rec.invoiceTitle || "",
-        m.p.remaining > 0.005 ? m.p.remaining : (num(m.rec.amount) || m.p.amount || ""),
-        "合同/付款/发票不一致"]);
-    });
-    var watchAll = allWatchItems(c);
-    watchAll.open.concat(watchAll.done).forEach(function(it){
-      var wd = parseDate(it.dueDate);
-      watchRows.push([c.shop, c.tenant, it.category, watchLevelText(it.level),
-        (it.title && it.title !== it.category ? it.title + "：" : "") + it.text,
-        wd ? D(iso(wd)) : "", it.dateLabel || (wd ? "提醒日" : ""),
-        wd ? daysBetween(t, wd) : "",
-        it.status === "done" ? "已处理" : "待处理",
-        it.auto ? "自动生成" : "登记"]);
-    });
-
-    var monthsSet = {};
-    Object.keys(c.recon || {}).forEach(function(m){ monthsSet[m] = true; });
-    monthsSet[reconMonth] = true;
-    Object.keys(monthsSet).sort().forEach(function(month){
-      var due = reconDueFor(c, month);
-      var rec = (c.recon && c.recon[month]) || {};
-      var st = reconStatus(c, due, rec);
-      var mm = paymentMismatch(c, {payer: rec.payer, invoiceTitle: rec.invoiceTitle});
-      var rr = reconRows.length + 3;
-      reconRows.push([month, c.shop, due.rent, due.property, due.utilities,
-        F("SUM(C" + rr + ":E" + rr + ")", due.total),
-        rec.received === "" || rec.received == null ? "" : num(rec.received),
-        rec.invoiced === "" || rec.invoiced == null ? "" : num(rec.invoiced),
-        F("IF(G" + rr + '="", "", G' + rr + "-F" + rr + ")",
-          rec.received === "" || rec.received == null ? "" : st.diff),
-        rec.payer || "", rec.invoiceTitle || "",
-        st.label + (mm ? "；合同/付款/发票不一致" : ""),
-        due.rentDuePassed ? due.rentRemaining : "",
-        due.propertyDuePassed ? due.propertyRemaining : ""]);
-    });
-  });
-  keyDateRows.sort(function(a, b){ var da=a[0]&&a[0].date||"",db=b[0]&&b[0].date||""; return da<db?-1:1; });
   reminderRows.sort(function(a, b){
-    var da = a[3] && a[3].date || "", db = b[3] && b[3].date || "";
-    return da < db ? -1 : 1;
-  });
+      var da = a[2].date || "", db = b[2].date || "";
+      return da < db ? -1 : da > db ? 1 : (a[1] < b[1] ? -1 : 1);
+    });
+  keyDateRows.sort(function(a, b){
+      var da = a[0].date || "", db = b[0].date || "";
+      return da < db ? -1 : 1;
+    });
+  watchRows.sort(function(a, b){
+      if(a.sortDone !== b.sortDone) return a.sortDone - b.sortDone;
+      if(a.sortLevel !== b.sortLevel) return a.sortLevel - b.sortLevel;
+      return a.sortDate < b.sortDate ? -1 : 1;
+    });
+
+  var leaderDataLast = 6 + leaderRows.length;
+  leaderRows.push({summary: true, cells: [
+        "合计（" + contracts.length + " 家）", totalArea || "", "", "",
+        F("SUM(E7:E" + leaderDataLast + ")", totalMonthDue),
+        {f: "SUM(F7:F" + leaderDataLast + ")", v: totalArrears,
+          s: totalArrears > 0.005 ? "totalMoneyRed" : "moneyBold"},
+        nextOverall ? "下一笔 " + iso(nextOverall.due) + "\n" + money2(nextOverall.amount)
+          : "—",
+        "紧急 " + totalHigh + " 项 · 重要 " + totalMedium + " 项"
+      ]});
+  leaderRows.push({footnote: true, cells: [
+        "口径：本月应收＝本月租金＋物业费（按月计算，不含水电和扣点）；当前欠款＝已到应收日仍未收清的剩余，" +
+        "实收多少销多少；下一笔收款＝今天之后最近一笔未收清款项（同日租金与物业费合并）。" +
+        "现行单价为日租金单价，非按天计租的按本月租金折算。明细见后续附表。"
+      ]});
 
   function summaryRow(rows, label, sumCols, totalCols){
     if(!rows.length) return;
-    var r = rows.length + 3;
+    var r = rows.length + 4;
     var cells = [];
     for(var i = 0; i < totalCols; i++) cells.push("");
     cells[0] = label;
     sumCols.forEach(function(ci){
-      var col = colName(ci);
-      var sum = rows.reduce(function(a, row){
-        var v = Array.isArray(row) ? row[ci] : row.cells[ci];
-        if(v && typeof v === "object") v = v.v;
-        return a + (typeof v === "number" ? v : 0);
-      }, 0);
-      cells[ci] = F("SUM(" + col + "3:" + col + (r - 1) + ")", Math.round(sum * 100) / 100);
-    });
-    rows.push({cells: cells, bold: true});
+        var col = colName(ci);
+        var sum = rows.reduce(function(a, row){
+            var v = Array.isArray(row) ? row[ci] : row.cells[ci];
+            if(v && typeof v === "object") v = v.v;
+            return a + (typeof v === "number" ? v : 0);
+          }, 0);
+        cells[ci] = F("SUM(" + col + "4:" + col + (r - 1) + ")", Math.round(sum * 100) / 100);
+      });
+    rows.push({cells: cells, summary: true});
   }
-  var mqSheetRows = [];
-  contracts.forEach(function(c){
-    monthQuarterRows(c).forEach(function(rw){
-      var sr = mqSheetRows.length + 3;
-      var cells = [c.shop, rw.label, rw.days, rw.rent, rw.property,
-        F("D" + sr + "+E" + sr, rw.total), "", "", "", "", "",
-        rw.rentDuePassed ? rw.rentRemaining : "",
-        rw.propertyDuePassed ? rw.propertyRemaining : "", ""];
-      if(rw.qFirst){
-        var lastR = sr + rw.qSpan - 1;
-        cells[6] = rw.qLabel;
-        cells[7] = F("SUM(D" + sr + ":D" + lastR + ")", rw.qRent);
-        cells[8] = F("SUM(E" + sr + ":E" + lastR + ")", rw.qProperty);
-        cells[9] = F("SUM(F" + sr + ":F" + lastR + ")", rw.qTotal);
-        cells[10] = rw.qDue ? D(iso(rw.qDue)) : "起租前无租金";
-        cells[13] = rw.qDuePassed ? rw.qRentRemaining : "";
-      }
-      if(rw.free) cells[1] = rw.label + "（免租期）";
-      mqSheetRows.push(cells);
+  var mqSheetRows = [], mqMerges = [];
+  contracts.forEach(function(c, shopIdx){
+      monthQuarterRows(c).forEach(function(rw){
+          var sr = mqSheetRows.length + 4;
+          var isNow = rw.mKey === monthKey;
+          var cells = [
+            isNow ? {t: c.shop, s: "bold"} : c.shop,
+            {t: rw.label + (rw.free ? "（免租期）" : ""), s: isNow ? "statusGreen" : undefined},
+            rw.days, rw.rent, rw.property,
+            F("D" + sr + "+E" + sr, rw.total),
+            {t: "", s: "centerAccent"}, {t: "", s: "centerAccent"},
+            {t: "", s: "centerAccent"}, {t: "", s: "centerAccent"},
+            {t: "", s: "centerAccent"},
+            rw.rentDuePassed && rw.rentRemaining > 0.005
+              ? {v: rw.rentRemaining, s: "moneyRed"} : (rw.rentDuePassed ? rw.rentRemaining : ""),
+            rw.propertyDuePassed && rw.propertyRemaining > 0.005
+              ? {v: rw.propertyRemaining, s: "moneyRed"} : (rw.propertyDuePassed ? rw.propertyRemaining : ""),
+            {t: "", s: "centerAccent"}
+          ];
+          if(rw.qFirst){
+            var lastR = sr + rw.qSpan - 1;
+            cells[6] = {t: rw.qLabel, s: "textAccent"};
+            cells[7] = {f: "SUM(D" + sr + ":D" + lastR + ")", v: rw.qRent, s: "moneyAccent"};
+            cells[8] = {f: "SUM(E" + sr + ":E" + lastR + ")", v: rw.qProperty, s: "moneyAccent"};
+            cells[9] = {f: "SUM(F" + sr + ":F" + lastR + ")", v: rw.qTotal, s: "moneyAccent"};
+            cells[10] = rw.qDue ? {date: iso(rw.qDue), s: "dateAccent"}
+              : {t: "起租前无租金", s: "textAccent"};
+            cells[13] = rw.qDuePassed && rw.qRentRemaining > 0.005
+              ? {v: rw.qRentRemaining, s: "moneyRed"}
+              : (rw.qDuePassed ? {v: rw.qRentRemaining, s: "moneyAccent"}
+                               : {t: "", s: "centerAccent"});
+            if(rw.qSpan > 1){
+              [6, 7, 8, 9, 10, 13].forEach(function(ci){
+                  mqMerges.push(colName(ci) + sr + ":" + colName(ci) + lastR);
+                });
+            }
+          }
+          mqSheetRows.push({cells: cells, alt: shopIdx % 2 === 1});
+        });
     });
-  });
 
-  summaryRow(overviewRows, "合计", [9, 13, 14, 16, 17, 28, 29, 30], 35);
-  summaryRow(reminderRows, "合计", [5, 6, 7], 10);
-  summaryRow(arrearsRows, "欠款合计", [6, 7, 8], 11);
+  var counts = {
+    arrears: arrearsRows.length, reminder: reminderRows.length,
+    receipt: receiptRows.length, report: reportRows.length,
+    utility: utilityRows.length, keyDate: keyDateRows.length,
+    clause: clauseRows.length, mismatch: mismatchRows.length,
+    watch: watchRows.length
+  };
+  summaryRow(archiveRows, "合计", [2, 6, 8, 9, 10], 14);
+  summaryRow(reminderRows, "合计", [4, 5, 6], 9);
+  summaryRow(arrearsRows, "欠款合计", [4, 5, 6], 9);
   summaryRow(receiptRows, "收款合计", [4], 8);
   summaryRow(reconRows, "汇总", [2, 3, 4, 5, 6, 7, 8, 12, 13], 14);
   summaryRow(reportRows, "合计", [5, 7], 9);
   summaryRow(utilityRows, "合计", [2, 3, 4, 5, 6], 11);
-  summaryRow(depositRows, "合计", [4, 5, 6, 10], 16);
+  summaryRow(depositRows, "合计", [4, 5, 6, 10], 14);
+  if(!counts.arrears)
+  arrearsRows = [{span: true, cells: ["目前无欠款，全部已到应收日的款项已收清"]}];
+  if(!counts.watch)
+  watchRows = [{span: true, cells: ["目前无管理关注事项"]}];
 
-  var blob = buildXlsx([
-    {name: "商铺总览", title: "商铺总览（" + dateStr + "）",
-     headers: ["商铺","地址","承租方","电话","出租方","面积(㎡)","租金起算日","合同到期","免租期","现在月租金",
-       "租金付款周期","租金提前收款","下次租金应收日","下次租金合同应收","物业费月金额","保证金倍数","保证金应收(公式)","保证金已收",
-       "报表周期","扣点门槛","扣点比例","续租最晚通知日","物业费起始月","物业费周期","物业费提前收款","下次物业费应收日","下次物业费合同应收",
-       "收款节奏","当前欠款合计","欠款租金","欠款物业费","下次租金已收","下次租金还欠","下次物业费已收","下次物业费还欠"],
-     widths: [16,26,18,14,16,10,12,12,16,13,12,16,14,14,13,10,14,13,20,13,10,14,13,13,16,15,15,24,14,13,13,13,13,14,14],
-     moneyCols: [9,13,14,16,17,19,26,28,29,30,31,32,33,34], dateCols: [6,7,12,21,25], pctCols: [20], rows: overviewRows},
-    {name: "欠款登记", title: "欠款登记（已到应收日未收清，按合同口径，部分收款后剩余按月列明，" + dateStr + "）",
-     headers: ["商铺","承租方","收款节奏","类型","对应期间","应收日","合同应收","已收","还欠","剩余按月明细","状态"],
-     widths: [16,18,24,10,26,12,14,14,14,44,16],
-     moneyCols: [6,7,8], dateCols: [5], rows: arrearsRows,
-     condFormats: [{range: "K3:K" + (arrearsRows.length + 2), formula: 'NOT(ISERROR(SEARCH("逾期",K3)))', dxf: 0}]},
-    {name: "收款销账记录", title: "收款销账记录（逐笔实收，先销最早的月份，" + dateStr + "）",
-     headers: ["商铺","类型","对应合同期","收款日期","本次金额","实际付款人","付款方式/账户","备注"],
-     widths: [16,10,26,12,14,18,20,24],
-     moneyCols: [4], dateCols: [3], rows: receiptRows},
-    {name: "阶梯租金", title: "阶梯租金表（" + dateStr + "）",
-     headers: ["商铺","阶段","开始日期","结束日期","月租金","年租金(公式)","每期付款金额(公式)","较上段涨额(公式)","涨幅(公式)","状态"],
-     widths: [16,10,12,12,13,13,16,15,11,12],
-     moneyCols: [4,5,6,7], dateCols: [2,3], pctCols: [8], rows: stepRows,
-     condFormats: [{range: "J3:J" + (stepRows.length + 2), formula: 'NOT(ISERROR(SEARCH("当前",J3)))', dxf: 1}]},
-    {name: "每月每季度应收", title: "每月 / 每季度应收表（季度按每家收款节奏：按起租日推或自然季度；租金按当月实际天数算，还欠为已到应收日未收清的剩余，" + dateStr + "）",
-     headers: ["商铺","月份","天数","租金","物业费","月合计(公式)","季度","季度租金(公式)","季度物业费(公式)","季度合计(公式)","租金应收日","本月租金还欠","本月物业费还欠","季度租金还欠"],
-     widths: [16,15,8,13,13,14,24,14,15,14,14,14,15,14],
-     moneyCols: [3,4,5,7,8,9,11,12,13], dateCols: [10], rows: mqSheetRows},
-    {name: "收款提醒", title: "收款提醒（未来90天及已逾期，金额按合同口径剩余，" + dateStr + "）",
-     headers: ["类型","商铺","承租方","应收/提交日期","对应期间","合同应收","已收","还欠","剩余按月明细","状态"],
-     widths: [14,16,18,14,26,14,14,14,44,20], moneyCols: [5,6,7], dateCols: [3], rows: reminderRows,
-     condFormats: [{range: "J3:J" + (reminderRows.length + 2), formula: 'NOT(ISERROR(SEARCH("逾期",J3)))', dxf: 0}]},
-    {name: "月度核对", title: "月度核对（" + dateStr + "）",
-     headers: ["月份","商铺","应收租金","应收物业费","应收水电费","应收合计(公式)","实际收款","实际开票","差额(公式)","实际付款人","发票抬头","核对结果","租金按销账还欠","物业费按销账还欠"],
-     widths: [10,16,13,13,13,14,13,13,13,16,18,24,15,16],
-     moneyCols: [2,3,4,5,6,7,8,12,13], rows: reconRows,
-     condFormats: [
-       {range: "I3:I" + (reconRows.length + 2), formula: 'AND(I3<>"",I3<>0)', dxf: 0},
-       {range: "L3:L" + (reconRows.length + 2), formula: 'OR(NOT(ISERROR(SEARCH("不一致",L3))),NOT(ISERROR(SEARCH("少收",L3))),NOT(ISERROR(SEARCH("未收",L3))))', dxf: 0},
-       {range: "L3:L" + (reconRows.length + 2), formula: 'L3="一致"', dxf: 1}]},
-    {name: "营业收入报表", title: "营业收入报表记录（" + dateStr + "）",
-     headers: ["商铺","报表期间","提交期限","是否已交","提交日期","营业收入","扣点判断","估算扣点金额","来源文件"],
-     widths: [16,16,12,10,12,15,20,15,22], moneyCols: [5,7], dateCols: [2,4], rows: reportRows,
-     condFormats: [
-       {range: "D3:D" + (reportRows.length + 2), formula: 'D3="待交"', dxf: 0},
-       {range: "G3:G" + (reportRows.length + 2), formula: 'NOT(ISERROR(SEARCH("达到",G3)))', dxf: 0}]},
-    {name: "水电费", title: "水电费记录（" + dateStr + "）",
-     headers: ["商铺","月份","水费","电费","燃气/空调费","其他","合计(公式)","抄表读数","应付日期","是否已收","实际付款人"],
-     widths: [16,10,12,12,14,12,13,18,12,10,16],
-     moneyCols: [2,3,4,5,6], dateCols: [8], rows: utilityRows,
-     condFormats: [{range: "J3:J" + (utilityRows.length + 2), formula: 'J3="待收"', dxf: 0}]},
-    {name: "保证金", title: "保证金（" + dateStr + "）",
-     headers: ["商铺","承租方","倍数","现月租金","应收金额(公式)","已收金额","差额(公式)","是否足额","收款日期","付款人",
-       "阶梯变化差额","应退日期","是否已退","退还条件","扣款情形","扣款记录"],
-     widths: [16,18,8,13,14,13,13,11,12,16,13,12,10,26,26,22],
-     moneyCols: [3,4,5,6,10], dateCols: [8,11], rows: depositRows,
-     condFormats: [
-       {range: "G3:G" + (depositRows.length + 2), formula: 'G3<0', dxf: 0},
-       {range: "H3:H" + (depositRows.length + 2), formula: 'NOT(ISERROR(SEARCH("未足额",H3)))', dxf: 0}]},
-    {name: "关键日期总览", title: "关键日期总览（" + dateStr + "）",
-     headers: ["日期","商铺","类型","事项","金额","距今天数","备注"],
-     widths: [12,16,12,44,13,11,30], moneyCols: [4], dateCols: [0], rows: keyDateRows,
-     condFormats: [{range: "F3:F" + (keyDateRows.length + 2), formula: 'F3<0', dxf: 0}]},
-    {name: "管理关注事项", title: "管理关注事项（登记＋按合同自动生成，含到期/涨租倒计时，" + dateStr + "）",
-     headers: ["商铺","承租方","类别","等级","事项","提醒/关键日期","日期含义","距今天数","状态","来源"],
-     widths: [16,18,16,10,64,14,16,11,11,11], dateCols: [5], rows: watchRows,
-     condFormats: [
-       {range: "D3:D" + (watchRows.length + 2), formula: 'D3="紧急"', dxf: 0},
-       {range: "H3:H" + (watchRows.length + 2), formula: 'AND(H3<>"",H3<0)', dxf: 0}]},
-    {name: "违约责任与注意事项", title: "违约责任与注意事项（" + dateStr + "）",
-     headers: ["商铺","条款类别","合同原文要点","触发条件","金额/计算公式","合同条款号/页码","需要提醒的日期"],
-     widths: [16,20,52,26,26,18,14], dateCols: [6], rows: clauseRows},
-    {name: "不一致清单", title: "付款人/发票不一致清单（" + dateStr + "）",
-     headers: ["商铺","类型","期间","合同签约方","实际付款人","发票抬头","金额","标记"],
-     widths: [16,10,24,20,18,20,13,22], moneyCols: [6], rows: mismatchRows,
-     condFormats: [{range: "H3:H" + (mismatchRows.length + 2), formula: 'NOT(ISERROR(SEARCH("不一致",H3)))', dxf: 0}]}
-  ]);
+  var leaderSheet = {
+    name: "领导总览", title: "商铺合同管理总览",
+    subtitle: dateStr + " · 共 " + contracts.length + " 家商铺" +
+      (totalArea > 0 ? " · 总面积 " + (Math.round(totalArea * 100) / 100) + "㎡" : "") +
+      " · 金额单位：元",
+    kpis: [
+      {from: 0, to: 2, label: "本月应收合计（" + (t.getMonth() + 1) + "月租金＋物业费）",
+        value: money2(totalMonthDue)},
+      {from: 3, to: 4, label: "当前欠款合计（" + arrearsShops + " 家未收清）",
+        value: money2(totalArrears), red: totalArrears > 0.005},
+      {from: 5, to: 6,
+        label: "下一笔收款" + (nextOverall
+            ? "（" + trunc(nextOverall.shops[0], 12) +
+          (nextOverall.shops.length > 1 ? " 等 " + nextOverall.shops.length + " 家" : "") + "）"
+            : ""),
+        value: nextOverall ? iso(nextOverall.due) + " · " + money2(nextOverall.amount) : "—"},
+      {from: 7, to: 7, label: "管理关注",
+        value: "紧急 " + totalHigh + " 项 · 重要 " + totalMedium + " 项",
+        red: totalHigh > 0}
+    ],
+    headers: ["商铺", "面积㎡", "现行单价\n（元/天/㎡）", "合同到期",
+      "本月应收（元）", "当前欠款（元）", "下一笔收款", "管理关注"],
+    widths: [24, 9, 11.5, 12, 15, 15, 27, 40],
+    colStyles: ["shop", "area", "unit", "date", "money", "money", "textMid", "textMid"],
+    rows: leaderRows, tabColor: "A85A2E", zoom: 110,
+    fitToHeight: 1, filter: false, freeze: false, printTitles: false,
+    verticalCentered: true,
+    minRowHeight: contracts.length > 10 ? 30 : 44,
+    maxRowHeight: contracts.length > 10 ? 72 : 96,
+    margins: {left: 0.25, right: 0.25, top: 0.35, bottom: 0.35},
+    condFormats: [
+      {range: "D7:D" + leaderDataLast, formula: 'AND(D7<>"",D7<TODAY())', dxf: 0},
+      {range: "D7:D" + leaderDataLast,
+        formula: 'AND(D7<>"",D7>=TODAY(),D7-TODAY()<=180)', dxf: 2}
+    ]
+  };
+  var sheets = [
+    leaderSheet,
+    {name: "欠款明细", title: "欠款明细",
+      subtitle: "已到应收日未收清 · 按合同口径，部分收款后剩余按月列明 · " + dateStr,
+      headers: ["商铺", "类型", "对应期间", "应收日", "合同应收", "已收", "还欠", "状态", "剩余按月明细"],
+      widths: [24, 10, 27, 12, 15, 15, 15, 14, 42],
+      colStyles: ["shop", "center", "center", "date", "money", "money", "money", "center", "text"],
+      rows: arrearsRows, tabColor: "AC4632", zoom: 100},
+    {name: "每月每季度", title: "每月 / 每季度应收",
+      subtitle: "逐月明细＋季度合计（季度按每家收款节奏）· 租金按当月实际天数算 · 还欠为已到应收日未收清的剩余 · " + dateStr,
+      headers: ["商铺", "月份", "天数", "租金", "物业费", "月合计", "季度", "季度租金",
+        "季度物业费", "季度合计", "租金应收日", "本月租金还欠", "本月物业费还欠", "季度租金还欠"],
+      widths: [22, 16, 8, 14, 13, 14, 26, 15, 15, 15, 13, 15, 16, 15],
+      colStyles: ["shop", "center", "int", "money", "money", "money", "centerAccent",
+        "moneyAccent", "moneyAccent", "moneyAccent", "dateAccent", "money", "money", "moneyAccent"],
+      rows: mqSheetRows, merges: mqMerges, filter: false, tabColor: "96603A", zoom: 90},
+    {name: "管理关注", title: "管理关注事项",
+      subtitle: "登记＋按合同自动生成 · 紧急在前，其次按关键日期 · " + dateStr,
+      headers: ["等级", "商铺", "类别", "事项", "关键日期", "日期含义", "距今（天）", "状态"],
+      widths: [9, 22, 16, 72, 12, 15, 11, 11],
+      colStyles: ["center", "shop", "center", "text", "date", "center", "int", "center"],
+      rows: watchRows, tabColor: "8F620F", zoom: 95, maxRowHeight: 120,
+      condFormats: [
+        {range: "G4:G" + (watchRows.length + 3), formula: 'AND(G4<>"",G4<0)', dxf: 0}]}
+  ];
+  if(counts.reminder) sheets.push(
+    {name: "收款提醒", title: "收款提醒",
+      subtitle: "未来 90 天内到应收日的款项和报表（已逾期的见「欠款明细」）· " + dateStr,
+      headers: ["类型", "商铺", "应收/提交日", "对应期间", "合同应收", "已收", "还欠", "状态", "剩余按月明细"],
+      widths: [12, 24, 13, 27, 15, 15, 15, 18, 40],
+      colStyles: ["center", "shop", "date", "center", "money", "money", "money", "center", "text"],
+      rows: reminderRows, tabColor: "96603A", zoom: 100});
+  sheets.push(
+    {name: "商铺档案", title: "商铺档案",
+      subtitle: "合同基本信息一览 · " + dateStr,
+      headers: ["商铺", "承租方", "面积㎡", "租金起算日", "合同到期", "免租期", "现月租金",
+        "收款节奏", "物业费/月", "保证金应收", "保证金已收", "扣点", "营业报表", "续租最晚通知日"],
+      widths: [26, 22, 10, 12, 12, 13, 14, 21, 13, 14, 14, 20, 18, 14],
+      colStyles: ["shop", "textMid", "area", "date", "date", "center", "money", "center",
+        "money", "money", "money", "center", "center", "date"],
+      rows: archiveRows, tabColor: "68432C", zoom: 88,
+      condFormats: [
+        {range: "E4:E" + (archiveRows.length + 2), formula: 'AND(E4<>"",E4<TODAY())', dxf: 0},
+        {range: "E4:E" + (archiveRows.length + 2),
+          formula: 'AND(E4<>"",E4>=TODAY(),E4-TODAY()<=180)', dxf: 2}
+      ]},
+    {name: "阶梯租金", title: "阶梯租金",
+      subtitle: "各阶段月租金与涨幅 · " + dateStr,
+      headers: ["商铺", "阶段", "开始日期", "结束日期", "月租金", "年租金", "每期付款金额",
+        "较上段涨额", "涨幅", "状态"],
+      widths: [24, 10, 12, 12, 15, 15, 16, 15, 11, 13],
+      colStyles: ["shop", "center", "date", "date", "money", "money", "money", "money", "pct", "center"],
+      rows: stepRows, tabColor: "B08968", zoom: 100});
+  if(counts.receipt) sheets.push(
+    {name: "收款销账", title: "收款销账记录",
+      subtitle: "逐笔实收，先销最早的月份 · " + dateStr,
+      headers: ["商铺", "类型", "对应合同期", "收款日期", "本次金额", "实际付款人", "付款方式/账户", "备注"],
+      widths: [24, 10, 27, 12, 15, 20, 20, 26],
+      colStyles: ["shop", "center", "center", "date", "money", "textMid", "textMid", "text"],
+      rows: receiptRows, tabColor: "476F4B", zoom: 100});
+  sheets.push(
+    {name: "月度核对", title: "月度核对",
+      subtitle: "按月应收与实收、开票核对 · " + dateStr,
+      headers: ["月份", "商铺", "应收租金", "应收物业费", "应收水电费", "应收合计", "实际收款",
+        "实际开票", "差额", "实际付款人", "发票抬头", "核对结果", "租金还欠", "物业费还欠"],
+      widths: [11, 22, 14, 14, 14, 15, 14, 14, 14, 17, 19, 26, 14, 15],
+      colStyles: ["center", "shop", "money", "money", "money", "money", "money", "money",
+        "money", "textMid", "textMid", "text", "money", "money"],
+      rows: reconRows, tabColor: "B08968", zoom: 90,
+      condFormats: [
+        {range: "I4:I" + (reconRows.length + 2), formula: 'AND(I4<>"",I4<>0)', dxf: 0},
+        {range: "L4:L" + (reconRows.length + 2),
+          formula: 'OR(NOT(ISERROR(SEARCH("不一致",L4))),NOT(ISERROR(SEARCH("少收",L4))),NOT(ISERROR(SEARCH("未收",L4))))', dxf: 0},
+        {range: "L4:L" + (reconRows.length + 2), formula: 'L4="一致"', dxf: 1}]});
+  if(counts.report) sheets.push(
+    {name: "营业报表", title: "营业收入报表",
+      subtitle: "近一年已交＋未来 90 天内待交 · " + dateStr,
+      headers: ["商铺", "报表期间", "提交期限", "是否已交", "提交日期", "营业收入", "扣点判断",
+        "估算扣点金额", "来源文件"],
+      widths: [24, 17, 12, 11, 12, 16, 21, 16, 24],
+      colStyles: ["shop", "center", "date", "center", "date", "money", "center", "money", "text"],
+      rows: reportRows, tabColor: "B08968", zoom: 100,
+      condFormats: [
+        {range: "G4:G" + (reportRows.length + 2),
+          formula: 'NOT(ISERROR(SEARCH("达到",G4)))', dxf: 0}]});
+  if(counts.utility) sheets.push(
+    {name: "水电费", title: "水电费记录",
+      subtitle: dateStr,
+      headers: ["商铺", "月份", "水费", "电费", "燃气/空调费", "其他", "合计", "抄表读数",
+        "应付日期", "是否已收", "实际付款人"],
+      widths: [24, 11, 13, 13, 15, 13, 14, 19, 12, 11, 17],
+      colStyles: ["shop", "center", "money", "money", "money", "money", "money", "text",
+        "date", "center", "textMid"],
+      rows: utilityRows, tabColor: "B08968", zoom: 100});
+  sheets.push(
+    {name: "保证金", title: "保证金",
+      subtitle: "应收、已收与退还约定 · " + dateStr,
+      headers: ["商铺", "承租方", "倍数", "现月租金", "应收金额", "已收金额", "差额", "是否足额",
+        "收款日期", "付款人", "阶梯变化差额", "应退日期", "是否已退", "退还/扣款约定"],
+      widths: [24, 20, 8, 14, 15, 14, 14, 11, 12, 17, 15, 12, 11, 44],
+      colStyles: ["shop", "textMid", "int", "money", "money", "money", "money", "center",
+        "date", "textMid", "money", "date", "center", "text"],
+      rows: depositRows, tabColor: "B08968", zoom: 90, maxRowHeight: 120,
+      condFormats: [
+        {range: "G4:G" + (depositRows.length + 2), formula: 'G4<0', dxf: 0}]});
+  if(counts.keyDate) sheets.push(
+    {name: "关键日期", title: "关键日期",
+      subtitle: "近 30 天已过和未来全部关键日期，按日期排 · " + dateStr,
+      headers: ["日期", "商铺", "类型", "事项", "金额", "距今（天）"],
+      widths: [12, 24, 14, 58, 15, 12],
+      colStyles: ["date", "shop", "center", "text", "money", "int"],
+      rows: keyDateRows, tabColor: "8F620F", zoom: 100,
+      condFormats: [
+        {range: "F4:F" + (keyDateRows.length + 2), formula: 'F4<0', dxf: 0}]});
+  if(counts.clause) sheets.push(
+    {name: "违约条款", title: "违约责任与注意事项",
+      subtitle: dateStr,
+      headers: ["商铺", "条款类别", "合同原文要点", "触发条件", "金额/计算公式", "条款号/页码", "提醒日期"],
+      widths: [24, 20, 56, 28, 28, 18, 13],
+      colStyles: ["shop", "center", "text", "text", "text", "center", "date"],
+      rows: clauseRows, tabColor: "B08968", zoom: 92, maxRowHeight: 130});
+  if(counts.mismatch) sheets.push(
+    {name: "不一致清单", title: "付款人/发票不一致清单",
+      subtitle: "合同签约方、实际付款人、发票抬头不一致的记录 · " + dateStr,
+      headers: ["商铺", "类型", "期间", "合同签约方", "实际付款人", "发票抬头", "金额", "标记"],
+      widths: [24, 10, 26, 21, 19, 21, 15, 24],
+      colStyles: ["shop", "center", "center", "textMid", "textMid", "textMid", "money", "center"],
+      rows: mismatchRows, tabColor: "AC4632", zoom: 100});
+
+  var blob = buildXlsx(sheets);
   presentExport(blob, "商铺合同管理-" + iso(today()) + ".xlsx", {
-    note: "这是完整的 Excel（多表、带公式）。存到「文件」后用 WPS/Excel 打开，或发微信到公司电脑打开。"
-  });
+      note: "第一张是领导总览（一页看清），后面是欠款明细、每月每季度、管理关注等附表。" +
+      "存到「文件」后用 WPS/Excel 打开，或发微信到公司电脑打开。"
+    });
 }
 $("btnExcel").addEventListener("click", exportExcel);
 $("btnExcel2").addEventListener("click", exportExcel);
