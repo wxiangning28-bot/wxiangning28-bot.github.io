@@ -295,7 +295,7 @@ form .grid{display:grid;grid-template-columns:1fr 1fr;gap:13px 15px;margin-top:1
   <header class="top">
     <div>
       <h1><span class="accent">商铺</span>合同管理</h1>
-      <div class="sub">阶梯租金 · 按合同约定收钱 · 违约条款 · 到期提醒</div>
+      <div class="sub">阶梯租金 · 按起算日推算收钱 · 违约条款 · 到期提醒</div>
     </div>
     <div class="today">今天<br><b id="todayText"></b></div>
   </header>
@@ -384,19 +384,19 @@ form .grid{display:grid;grid-template-columns:1fr 1fr;gap:13px 15px;margin-top:1
         </div>
 
         <div class="group-title">付款约定（决定哪天提醒你收钱）</div>
-        <div class="field"><label>付款周期</label>
+        <div class="field"><label>租金付款周期（从租金起算日往后推）</label>
           <select name="cycleMonths">
             <option value="1">每月一付</option>
-            <option value="3">每季度一付（季付）</option>
+            <option value="3" selected>每季度一付（季付）</option>
             <option value="6">每半年一付</option>
             <option value="12">每年一付（年付）</option>
           </select>
         </div>
-        <div class="field"><label>提前几个月付</label><input name="advanceMonths" inputmode="numeric" placeholder="提前一个月付就填 1，没有就留空"></div>
+        <div class="field"><label>提前收款月数（默认提前 1 个月）</label><input name="advanceMonths" inputmode="numeric" value="1" placeholder="如：11月收12月到2月租金就填 1"></div>
         <div class="field"><label>提前多少天付</label><input name="advanceDays" inputmode="numeric" placeholder="提前半个月填 15，提前 20 天填 20"></div>
-        <div class="field"><label>每期付款日（每月几号前）</label><input name="payDay" inputmode="numeric" placeholder="如：每月 5 号前付就填 5，不固定就留空"></div>
+        <div class="field"><label>收款日（提前那个月的几号前，选填）</label><input name="payDay" inputmode="numeric" placeholder="留空则按租金起算日同日算，如起算日1号就是提前月1号"></div>
         <div class="field full"><label>付款约定原文</label>
-          <input name="payNote" placeholder="如：每季度租金须提前一个月付清，转账到指定账户">
+          <input name="payNote" placeholder="如：租金按起算日往后推季度，提前一个月收，不按自然季度">
         </div>
         <label class="checkline"><input type="checkbox" name="pastPaid" checked>
           <span><b>以前的租金都已收清、报表都已交齐</b><br><span style="color:var(--muted);font-size:13px">勾上后只提醒以后到应收日的租金和到提交期限的报表，不把过去的算成逾期。新签合同也勾上。</span></span>
@@ -436,17 +436,18 @@ form .grid{display:grid;grid-template-columns:1fr 1fr;gap:13px 15px;margin-top:1
           </select>
         </div>
         <div class="field"><label>物业费月金额（选填，填了以这个为准）</label><input name="propertyMonthly" inputmode="decimal" placeholder="不填则按单价×面积自动算"></div>
+        <div class="field"><label>物业费起始月（从这个月往后推）</label><input name="propertyStartMonth" type="month"></div>
         <div class="field"><label>物业费付款周期</label>
           <select name="propertyCycleMonths">
             <option value="1">每月一付</option>
             <option value="3">每季度一付</option>
-            <option value="6">每半年一付</option>
+            <option value="6" selected>每半年一付</option>
             <option value="12">每年一付</option>
           </select>
         </div>
-        <div class="field"><label>物业费提前几个月付</label><input name="propertyAdvanceMonths" inputmode="numeric" placeholder="跟租金一样提前一个月就填 1"></div>
+        <div class="field"><label>物业费提前收款月数（默认提前 1 个月）</label><input name="propertyAdvanceMonths" inputmode="numeric" value="1" placeholder="如：2月收3到8月物业费就填 1"></div>
         <div class="field"><label>物业费提前多少天付</label><input name="propertyAdvanceDays" inputmode="numeric" placeholder="如：提前 15 天填 15"></div>
-        <div class="field"><label>物业费每期付款日（每月几号前）</label><input name="propertyPayDay" inputmode="numeric" placeholder="不固定就留空，按提前月数/天数算"></div>
+        <div class="field"><label>物业费收款日（提前那个月的几号前，选填）</label><input name="propertyPayDay" inputmode="numeric" placeholder="留空则按物业费起始日同日算"></div>
 
         <div class="group-title">营业收入报表</div>
         <div class="field"><label>报表周期</label>
@@ -519,14 +520,14 @@ form .grid{display:grid;grid-template-columns:1fr 1fr;gap:13px 15px;margin-top:1
 
   <section class="card">
     <h2>🔔 收款提醒</h2>
-    <p class="hint">按每份合同约定的提前月数/天数算出应收日：已逾期的排最前，然后是已到应收日、未来 30 天内要收的。</p>
+    <p class="hint">租金按租金起算日往后推周期、物业费按物业费起始月往后推周期，都在周期开始前提前收款（默认提前 1 个月），不按自然季度算：已逾期的排最前，然后是已到应收日、未来 30 天内要收的。</p>
     <div id="reminders"></div>
     <div id="expiryReminders"></div>
   </section>
 
   <section class="card">
     <h2>📅 关键日期总览</h2>
-    <p class="hint">按日期排序：实际交付、租金起算、涨租、付款、报表提交、续租通知最晚日、合同到期、保证金退还。租金按你确认的起算日计算。</p>
+    <p class="hint">按日期排序：实际交付、租金起算、涨租、付款、报表提交、续租通知最晚日、合同到期、保证金退还。租金按起算日推季度、物业费按起始月推半年，都提前一个月收。</p>
     <div id="keyDates"></div>
   </section>
 
@@ -611,7 +612,7 @@ form .grid{display:grid;grid-template-columns:1fr 1fr;gap:13px 15px;margin-top:1
     </div>
   </section>
 
-  <div class="foot">应收日按每份合同的约定计算；打开页面时会显示提醒，想让手机到日子自动响，请用「导出日历提醒」导入手机日历。</div>
+  <div class="foot">应收日按租金起算日 / 物业费起始月往后推算、提前收款月数计算，不按自然季度；打开页面时会显示提醒，想让手机到日子自动响，请用「导出日历提醒」导入手机日历。</div>
 </div>
 <input type="file" id="shopPdfInput" accept="application/pdf,.pdf" multiple hidden>
 <input type="file" id="revenueFileInput" accept=".pdf,.xlsx,.xls,.csv,.tsv,.txt,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain" multiple hidden>
@@ -897,8 +898,28 @@ function amountForPeriod(c, periodStart, periodEnd){
   }
   return Math.round(total * 100) / 100;
 }
+function advanceMonthsOf(c, kind){
+  var v = kind === "property" ? c.propertyAdvanceMonths : c.advanceMonths;
+  if(v === "" || v == null) return 1;
+  var n = parseInt(v, 10);
+  return isNaN(n) ? 1 : n;
+}
+function propertyStartDate(c){
+  if(c.propertyStartMonth){
+    var m = String(c.propertyStartMonth).match(/^(\d{4})-(\d{1,2})/);
+    if(m) return new Date(+m[1], +m[2] - 1, 1);
+  }
+  return parseDate(c.deliveryDate) || parseDate(c.contractStartDate) || parseDate(c.start);
+}
+function propertyAdvanceText(c){
+  var parts = ["提前 " + advanceMonthsOf(c, "property") + " 个月"];
+  var ad = parseInt(c.propertyAdvanceDays, 10) || 0;
+  if(ad) parts.push("再提前 " + ad + " 天");
+  if(parseInt(c.propertyPayDay, 10)) parts.push("收款月 " + c.propertyPayDay + " 号前");
+  return parts.join(" · ");
+}
 function dueDateOf(c, periodStart){
-  var due = addMonths(periodStart, -(parseInt(c.advanceMonths, 10) || 0));
+  var due = addMonths(periodStart, -advanceMonthsOf(c));
   due = addDays(due, -(parseInt(c.advanceDays, 10) || 0));
   var payDay = parseInt(c.payDay, 10);
   if(payDay >= 1 && payDay <= 31){
@@ -908,12 +929,10 @@ function dueDateOf(c, periodStart){
   return due;
 }
 function advanceText(c){
-  var parts = [];
-  var am = parseInt(c.advanceMonths, 10) || 0;
+  var parts = ["提前 " + advanceMonthsOf(c) + " 个月"];
   var ad = parseInt(c.advanceDays, 10) || 0;
-  if(am) parts.push("提前 " + am + " 个月");
-  if(ad) parts.push("提前 " + ad + " 天");
-  if(parseInt(c.payDay, 10)) parts.push("每月 " + c.payDay + " 号前");
+  if(ad) parts.push("再提前 " + ad + " 天");
+  if(parseInt(c.payDay, 10)) parts.push("收款月 " + c.payDay + " 号前");
   return parts.join(" · ");
 }
 function paymentSchedule(c){
@@ -955,19 +974,26 @@ function propertyMonthlyAmount(c){
   if(unit === "yearlyFixed") return price / 12;
   return 0;
 }
+function propertyAmountForPeriod(c, from, to){
+  var monthly = propertyMonthlyAmount(c), total = 0, cursor = new Date(from), guard = 0;
+  while(cursor <= to && guard < 800){
+    var monthEnd = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0);
+    var segEnd = monthEnd < to ? monthEnd : to;
+    total += monthly * (daysBetween(cursor, segEnd) + 1) / monthEnd.getDate();
+    cursor = addDays(segEnd, 1); guard++;
+  }
+  return Math.round(total * 100) / 100;
+}
 function propertySchedule(c){
-  var start = parseDate(c.start), end = parseDate(c.end);
+  var start = propertyStartDate(c), end = parseDate(c.end);
   var monthly = propertyMonthlyAmount(c);
   if(!start || !end || !monthly) return [];
-  var cycle = parseInt(c.propertyCycleMonths, 10) || 1;
+  var cycle = parseInt(c.propertyCycleMonths, 10) || 6;
   var list = [], cursor = start, guard = 0;
   while(cursor <= end && guard < 240){
     var periodEnd = addDays(addMonths(cursor, cycle), -1);
     if(periodEnd > end) periodEnd = end;
-    var months = cycle;
-    if(periodEnd < addDays(addMonths(cursor, cycle), -1))
-      months = Math.max(0.1, (daysBetween(cursor, periodEnd) + 1) / 30.44);
-    var due = addMonths(cursor, -(parseInt(c.propertyAdvanceMonths, 10) || 0));
+    var due = addMonths(cursor, -advanceMonthsOf(c, "property"));
     due = addDays(due, -(parseInt(c.propertyAdvanceDays, 10) || 0));
     var payDay = parseInt(c.propertyPayDay, 10);
     if(payDay >= 1 && payDay <= 31){
@@ -977,12 +1003,52 @@ function propertySchedule(c){
     var key = iso(cursor);
     list.push({
       key: key, periodStart: new Date(cursor), periodEnd: periodEnd, due: due,
-      amount: Math.round(monthly * months * 100) / 100,
+      amount: propertyAmountForPeriod(c, cursor, periodEnd),
       paid: !!(c.propertyPaid && c.propertyPaid[key])
     });
     cursor = addMonths(cursor, cycle); guard++;
   }
   return list;
+}
+/* 旧数据迁移：补提前月数/物业起始月，并把旧口径（按租金起算日锚定）的物业费已收记录
+   按期间重叠映射到新口径（按物业费起始月锚定），避免已收的变成逾期。 */
+function migrateCollectionAnchors(){
+  var changed = false;
+  contracts.forEach(function(c){
+    if(c.advanceMonths === "" || c.advanceMonths == null){ c.advanceMonths = "1"; changed = true; }
+    if(c.propertyAdvanceMonths === "" || c.propertyAdvanceMonths == null){ c.propertyAdvanceMonths = "1"; changed = true; }
+    if(!c.propertyCycleMonths){ c.propertyCycleMonths = "6"; changed = true; }
+    if(c.propertyStartMonth) return;
+    var psd = propertyStartDate(c);
+    if(!psd) return;
+    c.propertyStartMonth = psd.getFullYear() + "-" + pad2(psd.getMonth() + 1);
+    changed = true;
+    var rentStart = parseDate(c.start);
+    if(!rentStart || iso(psd) === iso(rentStart)) return;
+    var cycle = parseInt(c.propertyCycleMonths, 10) || 6;
+    var legacy = [];
+    Object.keys(c.propertyPaid || {}).forEach(function(k){
+      if(!c.propertyPaid[k]) return;
+      var d = parseDate(k);
+      if(d) legacy.push({from: d, to: addDays(addMonths(d, cycle), -1), key: k});
+    });
+    var t = today();
+    propertySchedule(c).forEach(function(pp){
+      var hit = null;
+      legacy.forEach(function(l){
+        if(!hit && pp.periodStart <= l.to && l.from <= pp.periodEnd) hit = l;
+      });
+      var preRentPast = pp.periodStart < rentStart && pp.due < t;
+      if(hit || preRentPast){
+        c.propertyPaid = c.propertyPaid || {};
+        if(!c.propertyPaid[pp.key]){ c.propertyPaid[pp.key] = true; changed = true; }
+        if(hit && c.propertyPayments && c.propertyPayments[hit.key]){
+          c.propertyPayments[pp.key] = c.propertyPayments[pp.key] || c.propertyPayments[hit.key];
+        }
+      }
+    });
+  });
+  if(changed) save();
 }
 function nextPropertyUnpaid(c){
   var list = propertySchedule(c);
@@ -1015,9 +1081,10 @@ function monthQuarterRows(c){
       total: Math.round((rent + property) * 100) / 100,
       free: !!(freeFrom && freeTo && rent === 0 && pFrom >= freeFrom && pTo <= freeTo),
       preStart: rFrom > pTo,
-      qKey: cursor.getFullYear() + "-" + Math.floor(cursor.getMonth() / 3),
-      qLabel: cursor.getFullYear() + "年第" + (Math.floor(cursor.getMonth() / 3) + 1) + "季度",
-      qStart: new Date(cursor.getFullYear(), Math.floor(cursor.getMonth() / 3) * 3, 1)
+      qKey: "q" + Math.floor(((cursor.getFullYear() - start.getFullYear()) * 12 +
+        cursor.getMonth() - start.getMonth()) / 3),
+      qIndex: Math.floor(((cursor.getFullYear() - start.getFullYear()) * 12 +
+        cursor.getMonth() - start.getMonth()) / 3)
     });
     cursor = addMonths(cursor, 1); guard++;
   }
@@ -1032,7 +1099,12 @@ function monthQuarterRows(c){
     rows[i].qRent = Math.round(qr * 100) / 100;
     rows[i].qProperty = Math.round(qp * 100) / 100;
     rows[i].qTotal = Math.round((qr + qp) * 100) / 100;
-    rows[i].qDue = dueDateOf(c, rows[i].qStart);
+    var qPeriodStart = addMonths(start, rows[i].qIndex * 3);
+    rows[i].qStart = qPeriodStart;
+    rows[i].qLabel = fmtShort(rows[i].qIndex < 0 ? parseDate(rows[i].mKey + "-01") : qPeriodStart) +
+      " 至 " + fmtShort(addDays(addMonths(qPeriodStart, 3), -1)) +
+      (rows[i].qIndex < 0 ? "（起租前）" : "");
+    rows[i].qDue = rows[i].qIndex < 0 ? null : dueDateOf(c, qPeriodStart);
     i = j + 1;
   }
   return rows;
@@ -1052,6 +1124,10 @@ function mqBasisText(c){
     parts.push(fmtDate(parseDate(c.freeRentFrom)) + " 至 " + fmtDate(parseDate(c.freeRentTo)) +
       " 是免租期，租金 0 元、物业费照常交");
   else if(c.freeRent) parts.push("免租期：" + c.freeRent);
+  if(start) parts.push("季度从租金起算日 " + fmtDate(start) + " 往后推 3 个月一期，" + advanceText(c) + "收款，不按自然季度");
+  var propStart = propertyStartDate(c);
+  if(propStart && pm) parts.push("物业费从 " + fmtDate(propStart) + " 起按 " +
+    (parseInt(c.propertyCycleMonths, 10) || 6) + " 个月一期推算，" + propertyAdvanceText(c) + "收款");
   if(rangeStart && end) parts.push("全程 " + fmtDate(rangeStart) + " 至 " + fmtDate(end));
   return parts.join("；") + "。";
 }
@@ -1340,7 +1416,7 @@ function keyDateEvents(c){
   var nxt = nextUnpaid(c);
   if(nxt) add(nxt.due, "付款", "收租金（期间 " + fmtShort(nxt.periodStart) + " 至 " + fmtShort(nxt.periodEnd) + "）", nxt.amount);
   var prop = nextPropertyUnpaid(c);
-  if(prop) add(prop.due, "付款", "收物业费", prop.amount);
+  if(prop) add(prop.due, "付款", "收物业费（期间 " + fmtShort(prop.periodStart) + " 至 " + fmtShort(prop.periodEnd) + "）", prop.amount);
   utilityRecords(c).forEach(function(r){
     if(!r.paid && r.due) add(parseDate(r.due), "付款", "收 " + r.month + " 水电费", utilityTotal(r));
   });
@@ -1595,7 +1671,7 @@ function renderReminders(payReminders, otherReminders, dueSoonRent, dueSoonPrope
             '<br>对应物业费期间 ' + fmtDate(r.p.periodStart) + ' 至 ' + fmtDate(r.p.periodEnd) +
             '（' + (r.c.propertyUnitPrice || 10) + ' ' + propertyUnitText(r.c) +
             (num(r.c.area) && (r.c.propertyUnit || "perSqmMonth").indexOf("perSqm") === 0 ? ' × ' + esc(r.c.area) + '㎡' : '') +
-            '，月物业费 ' + money(propertyMonthlyAmount(r.c)) + '）</div>' +
+            '，月物业费 ' + money(propertyMonthlyAmount(r.c)) + '，按起始月推、' + propertyAdvanceText(r.c) + '收）</div>' +
           '<div class="ops"><button class="btn small" data-act="propertyPaid" data-id="' + r.c.id + '" data-key="' + r.p.key + '">✓ 物业费已收到</button>' +
           (r.c.tenantPhone ? '<a class="btn small" href="tel:' + esc(r.c.tenantPhone) + '">📞 打电话</a>' : '') +
           '</div></div><div class="amt">' + money(r.p.amount) + '<small>物业费待收</small></div></div>';
@@ -1605,7 +1681,7 @@ function renderReminders(payReminders, otherReminders, dueSoonRent, dueSoonPrope
       return '<div class="remind"><div class="dot ' + dotCls + '"></div><div class="main">' +
         '<div class="title">' + esc(r.c.shop) + ' · 租金<span class="tag ' + st.cls + '">' + st.label + '</span></div>' +
         '<div class="meta">' + esc(r.c.tenant) + ' · 应收日 <b>' + fmtDate(r.p.due) + '</b>' +
-          (advanceText(r.c) ? '（合同约定' + advanceText(r.c) + '）' : '') +
+          '（按租金起算日推周期，' + advanceText(r.c) + '收）' +
           '<br>对应租金期间 ' + fmtDate(r.p.periodStart) + ' 至 ' + fmtDate(r.p.periodEnd) +
           '，按该期间所在租金阶段（月租金 ' + money(monthlyAt(r.c, r.p.periodStart)) +
           (Math.abs(monthlyAt(r.c, r.p.periodStart) - monthlyAt(r.c, r.p.periodEnd)) > 0.01 ? '，跨阶段按天折算' : '') +
@@ -1963,7 +2039,7 @@ function renderShops(){
       var anyDaily = segments.some(function(s){ return !!s.daily; }) || !!num(c.dailyRate);
       mqHtml = '<h3>每月 / 每季度应收表（一张表）</h3>' +
         '<p class="muted">' + esc(mqBasisText(c)) +
-          '每一行是一个月，右边是同季度 3 个月的合计和租金应收日' +
+          '每一行是一个月，右边是按租金起算日推的同季度 3 个月合计和租金应收日（不按自然季度）' +
           (anyDaily ? '；日单价阶段的逐月金额按当月实际天数算，所以每个月不一样' : '') + '。</p>' +
         '<table class="mq"><thead><tr><th>月份</th><th class="opt">天数</th><th>租金</th><th>物业费</th><th>月合计</th>' +
           '<th class="opt">季度</th><th class="opt">季度租金</th><th class="opt">季度物业费</th><th>季度合计</th><th>租金应收日</th></tr></thead><tbody>' +
@@ -1974,7 +2050,8 @@ function renderShops(){
               '<td class="q opt" rowspan="' + rw.qSpan + '">' + money(rw.qRent) + '</td>' +
               '<td class="q opt" rowspan="' + rw.qSpan + '">' + money(rw.qProperty) + '</td>' +
               '<td class="q" rowspan="' + rw.qSpan + '">' + money(rw.qTotal) + '</td>' +
-              '<td class="q" rowspan="' + rw.qSpan + '">' + fmtShort(rw.qDue) + '<br><small>交下一季度</small></td>';
+              '<td class="q" rowspan="' + rw.qSpan + '">' + (rw.qDue ? fmtShort(rw.qDue) +
+                '<br><small>' + advanceText(c) + '收这一季度</small>' : '—<br><small>起租前无租金</small>') + '</td>';
           }
           return '<tr class="' + (rw.qFirst ? "qfirst" : "") + (rw.mKey === nowKey ? " now" : "") + '">' +
             '<td>' + esc(rw.label) +
@@ -1988,10 +2065,10 @@ function renderShops(){
         '<tr class="total"><td>全程合计</td><td class="opt"></td><td>' + money(mqTotR) + '</td><td>' +
           money(mqTotP) + '</td><td>' + money(mqTotR + mqTotP) + '</td><td colspan="5"></td></tr>' +
         '</tbody></table>' +
-        '<p class="muted">季度金额就是同季度各月相加；租金应收日按合同付款约定（' +
-          (advanceText(c) || "未填提前约定，按季度首月算") + '）推算。物业费合同约定' +
-          ({1:"每月",3:"每季度",6:"每半年",12:"每年"}[c.propertyCycleMonths] || "每月") +
-          '一交，实际哪天收、收没收看下面的物业费记录；水电费和车位费另算，不在这张表里。</p>';
+        '<p class="muted">季度从租金起算日往后推，季度金额就是同季度各月相加；租金应收日在季度开始前' +
+          advanceText(c) + '。物业费从起始月往后推、' +
+          ({1:"每月",3:"每季度",6:"每半年",12:"每年"}[c.propertyCycleMonths] || "每半年") +
+          '一收，' + propertyAdvanceText(c) + '收款，实际哪天收、收没收看下面的物业费记录；水电费和车位费另算，不在这张表里。</p>';
     }
 
     var notes = "";
@@ -2062,7 +2139,9 @@ function renderShops(){
       (propMonthly
         ? '<p>单价 ' + esc(c.propertyUnitPrice || 10) + ' ' + propertyUnitText(c) +
           (num(c.area) ? ' × 面积 ' + esc(c.area) + '㎡' : '') + '，月物业费 <b>' + money(propMonthly) + '</b>，' +
-          ({1:"每月",3:"每季度",6:"每半年",12:"每年"}[c.propertyCycleMonths] || "每月") + '一付，与租金分开核销。</p>' +
+          ({1:"每月",3:"每季度",6:"每半年",12:"每年"}[c.propertyCycleMonths] || "每半年") +
+          '一付，从物业费起始月 ' + fmtDate(propertyStartDate(c)) + ' 往后推，' + propertyAdvanceText(c) +
+          '收款，与租金分开核销。</p>' +
           propShown.map(function(p){
             var rec = (c.propertyPayments && c.propertyPayments[p.key]) || {};
             var mm = paymentMismatch(c, rec);
@@ -2286,7 +2365,7 @@ var FORM_FIELDS = ["shop","tenant","tenantPhone","landlord","address","area","us
   "cycleMonths","advanceMonths","advanceDays","payDay","payNote",
   "reportCycle","reportDueDay","reportDeadlineDays","reportObligation","reportBreach",
   "percentageThreshold","percentagePeriod","percentageRate","percentageMethod","percentageNote",
-  "propertyUnitPrice","propertyUnit","propertyMonthly","propertyCycleMonths",
+  "propertyUnitPrice","propertyUnit","propertyMonthly","propertyStartMonth","propertyCycleMonths",
   "propertyAdvanceMonths","propertyAdvanceDays","propertyPayDay",
   "depositMonths","depositReceived","depositReceivedDate","depositPayer","depositTopUp",
   "depositRefundDate","depositRefundTerms","depositDeductionCases","depositDeductions",
@@ -2318,6 +2397,13 @@ function openForm(c){
     FORM_FIELDS.forEach(function(k){
       if(form.elements[k] && c[k] != null) form.elements[k].value = c[k];
     });
+    if(!c.advanceMonths) form.elements.advanceMonths.value = "1";
+    if(!c.propertyAdvanceMonths) form.elements.propertyAdvanceMonths.value = "1";
+    if(!c.propertyCycleMonths) form.elements.propertyCycleMonths.value = "6";
+    if(!c.propertyStartMonth){
+      var psd = propertyStartDate(c);
+      if(psd) form.elements.propertyStartMonth.value = psd.getFullYear() + "-" + pad2(psd.getMonth() + 1);
+    }
     form.pastPaid.checked = false;
     Promise.all([listPdfs(c.id, "contract"), listPdfs(c.id, "report")]).then(function(res){
       if(editingId !== c.id) return;
@@ -3684,11 +3770,12 @@ var EXTRACT_TEMPLATE = [
   "2027-01-01 至 2027-12-31 每月8400元",
   "（按天计租的阶段这样写：2028-01-01 至 2029-12-31 2.31元/天/平方米）",
   "付款周期：（每月一付/每季度一付/每半年一付/每年一付）",
-  "提前付款：（提前一个月/提前半个月/提前多少天）",
+  "提前付款：（提前一个月/提前半个月/提前多少天；租金按起算日往后推季度、提前收款，不按自然季度）",
   "每期付款日：（如每月5号前，没有固定日子写无）",
   "付款约定原文：",
   "物业费单价：（如10元/平方米/月）",
-  "物业费付款周期：",
+  "物业费起始月：（如2026-03，从这个月往后推半年一收）",
+  "物业费付款周期：（每半年一付等）",
   "物业费提前付款：",
   "保证金金额：",
   "保证金倍数：（如2个月租金）",
@@ -3756,6 +3843,7 @@ var LABEL_MAP = [
   [/^(付款约定原文|付款约定|支付约定)$/, "payNote"],
   [/^(物业费单价)$/, "propertyUnitPriceText"],
   [/^(物业费月金额|每月物业费)$/, "propertyMonthly"],
+  [/^(物业费起始月|物业起始月|物业费开始月份)$/, "propertyStartMonthText"],
   [/^(物业费付款周期)$/, "propertyCycleText"],
   [/^(物业费提前付款|物业费提前)$/, "propertyAdvanceText"],
   [/^(营业收入报表义务|报表义务)$/, "reportObligation"],
@@ -3851,6 +3939,10 @@ function normalizeImported(raw){
       else if(/每月|\/月/.test(v)) out.propertyUnit = "monthlyFixed";
     }
     else if(k === "propertyMonthly"){ out.propertyMonthly = toAmount(v); }
+    else if(k === "propertyStartMonthText"){
+      var pm2 = v.match(/(\d{4})\s*[-年\/.]\s*(\d{1,2})/);
+      if(pm2) out.propertyStartMonth = pm2[1] + "-" + pad2(+pm2[2]);
+    }
     else if(k === "propertyCycleText"){
       var tmp = {}; applyCycle(tmp, v);
       if(tmp.cycleMonths) out.propertyCycleMonths = tmp.cycleMonths;
@@ -4465,6 +4557,8 @@ function exportExcel(){
     else if(unit === "yearlyFixed") propFormula = price + "/12";
     else propFormula = String(price);
     var months = c.depositMonths === "" || c.depositMonths == null ? 2 : num(c.depositMonths);
+    var nxtProp = nextPropertyUnpaid(c);
+    var propStart = propertyStartDate(c);
     overviewRows.push([c.shop, c.address || "", c.tenant, c.tenantPhone || "", c.landlord || "",
       area || "", D(c.start), D(c.end), c.freeRent || "",
       Math.round(monthlyAt(c, t) * 100) / 100,
@@ -4474,7 +4568,11 @@ function exportExcel(){
       months, F("P" + r + "*J" + r, Math.round(months * monthlyAt(c, t) * 100) / 100),
       dinfo.received, reportRuleText(c),
       num(c.percentageThreshold) || "", c.percentageRate ? num(c.percentageRate) / 100 : "",
-      renewalNoticeDeadline(c) ? D(iso(renewalNoticeDeadline(c))) : ""]);
+      renewalNoticeDeadline(c) ? D(iso(renewalNoticeDeadline(c))) : "",
+      propStart ? propStart.getFullYear() + "-" + pad2(propStart.getMonth() + 1) : "",
+      {1:"月付",3:"季付",6:"半年付",12:"年付"}[c.propertyCycleMonths] || "半年付",
+      propertyAdvanceText(c),
+      nxtProp ? D(iso(nxtProp.due)) : "", nxtProp ? nxtProp.amount : ""]);
 
     rentSegments(c).forEach(function(s, i, arr){
       var sr = stepRows.length + 3;
@@ -4610,14 +4708,14 @@ function exportExcel(){
         cells[7] = F("SUM(D" + sr + ":D" + lastR + ")", rw.qRent);
         cells[8] = F("SUM(E" + sr + ":E" + lastR + ")", rw.qProperty);
         cells[9] = F("SUM(F" + sr + ":F" + lastR + ")", rw.qTotal);
-        cells[10] = D(iso(rw.qDue));
+        cells[10] = rw.qDue ? D(iso(rw.qDue)) : "起租前无租金";
       }
       if(rw.free) cells[1] = rw.label + "（免租期）";
       mqSheetRows.push(cells);
     });
   });
 
-  summaryRow(overviewRows, "合计", [9, 13, 14, 16, 17], 22);
+  summaryRow(overviewRows, "合计", [9, 13, 14, 16, 17], 27);
   summaryRow(reminderRows, "合计", [5], 7);
   summaryRow(reconRows, "汇总", [2, 3, 4, 5, 6, 7, 8], 12);
   summaryRow(reportRows, "合计", [5, 7], 9);
@@ -4626,19 +4724,19 @@ function exportExcel(){
 
   var blob = buildXlsx([
     {name: "商铺总览", title: "商铺总览（" + dateStr + "）",
-     headers: ["商铺","地址","承租方","电话","出租方","面积(㎡)","合同开始","合同到期","免租期","现在月租金",
-       "付款周期","提前约定","下次应收日","下次租金金额","物业费月金额","保证金倍数","保证金应收(公式)","保证金已收",
-       "报表周期","扣点门槛","扣点比例","续租最晚通知日"],
-     widths: [16,26,18,14,16,10,12,12,16,13,10,16,12,13,13,10,14,13,20,13,10,14],
-     moneyCols: [9,13,14,16,17,19], dateCols: [6,7,12,21], pctCols: [20], rows: overviewRows},
+     headers: ["商铺","地址","承租方","电话","出租方","面积(㎡)","租金起算日","合同到期","免租期","现在月租金",
+       "租金付款周期","租金提前收款","下次租金应收日","下次租金金额","物业费月金额","保证金倍数","保证金应收(公式)","保证金已收",
+       "报表周期","扣点门槛","扣点比例","续租最晚通知日","物业费起始月","物业费周期","物业费提前收款","下次物业费应收日","下次物业费金额"],
+     widths: [16,26,18,14,16,10,12,12,16,13,12,16,14,13,13,10,14,13,20,13,10,14,13,11,16,15,14],
+     moneyCols: [9,13,14,16,17,19,26], dateCols: [6,7,12,21,25], pctCols: [20], rows: overviewRows},
     {name: "阶梯租金", title: "阶梯租金表（" + dateStr + "）",
      headers: ["商铺","阶段","开始日期","结束日期","月租金","年租金(公式)","每期付款金额(公式)","较上段涨额(公式)","涨幅(公式)","状态"],
      widths: [16,10,12,12,13,13,16,15,11,12],
      moneyCols: [4,5,6,7], dateCols: [2,3], pctCols: [8], rows: stepRows,
      condFormats: [{range: "J3:J" + (stepRows.length + 2), formula: 'NOT(ISERROR(SEARCH("当前",J3)))', dxf: 1}]},
-    {name: "每月每季度应收", title: "每月 / 每季度应收表（一张表，租金按当月实际天数算，" + dateStr + "）",
-     headers: ["商铺","月份","天数","租金","物业费","月合计(公式)","季度","季度租金(公式)","季度物业费(公式)","季度合计(公式)","租金应收日"],
-     widths: [16,15,8,13,13,14,14,14,15,14,12],
+    {name: "每月每季度应收", title: "每月 / 每季度应收表（季度按租金起算日往后推、提前收款，不按自然季度；租金按当月实际天数算，" + dateStr + "）",
+     headers: ["商铺","月份","天数","租金","物业费","月合计(公式)","季度（按起算日推）","季度租金(公式)","季度物业费(公式)","季度合计(公式)","租金应收日"],
+     widths: [16,15,8,13,13,14,24,14,15,14,14],
      moneyCols: [3,4,5,7,8,9], dateCols: [10], rows: mqSheetRows},
     {name: "收款提醒", title: "收款提醒（未来90天，" + dateStr + "）",
      headers: ["类型","商铺","承租方","应收/提交日期","对应期间","金额","状态"],
@@ -4804,6 +4902,7 @@ function exportIcs(){
 $("btnIcs").addEventListener("click", exportIcs);
 $("btnIcs2").addEventListener("click", exportIcs);
 
+migrateCollectionAnchors();
 render();
 maybeNotify();
 </script>
