@@ -130,6 +130,13 @@ section.card .hint{color:var(--muted);font-size:13px;margin:0 0 13px}
 .tag.amber{background:var(--amber-soft);color:var(--amber)}
 .tag.blue{background:var(--blue-soft);color:var(--blue)}
 .tag.green{background:var(--green-soft);color:var(--green)}
+.tag.gray{background:var(--card-soft);color:var(--muted)}
+.watch-form{border:1px solid var(--line-soft);border-radius:17px;padding:14px;margin:12px 0;background:var(--card-soft)}
+.watch-form .record-grid{margin-top:0}
+.watch-form input,.watch-form select{min-height:41px;border:1px solid var(--line);border-radius:12px;padding:8px 11px;background:var(--input-bg);width:100%}
+.watch-done{opacity:.62}
+.watch-summary{margin:4px 0 8px}
+.watch-summary b{font-variant-numeric:tabular-nums}
 .empty{color:var(--muted);padding:10px 0 4px}
 .empty ol{margin:8px 0 0;padding-left:22px;color:var(--ink)}
 .empty li{margin:4px 0}
@@ -309,7 +316,7 @@ form .grid{display:grid;grid-template-columns:1fr 1fr;gap:13px 15px;margin-top:1
   <header class="top">
     <div>
       <h1><span class="accent">商铺</span>合同管理</h1>
-      <div class="sub">阶梯租金 · 逐家收款节奏 · 按月/按季登记欠款 · 部分收款销账</div>
+      <div class="sub">阶梯租金 · 逐家收款节奏 · 按月/按季登记欠款 · 部分收款销账 · 管理关注事项</div>
     </div>
     <div class="today">今天<br><b id="todayText"></b></div>
   </header>
@@ -340,7 +347,7 @@ form .grid{display:grid;grid-template-columns:1fr 1fr;gap:13px 15px;margin-top:1
     <div class="import-box">
       <ol class="steps">
         <li>把这家商铺的合同 <b>PDF 发到聊天里</b>，聪明蛋扫描后整理出关键条款。</li>
-        <li>把整理结果<b>复制粘贴</b>到下面，点「导入并填入」。</li>
+        <li>把整理结果<b>复制粘贴</b>到下面，点「导入并填入」。整理结果里的「管理关注」行（到期续租、涨租、扣点报表、欠款、笔误、保证金、车位等）会自动填到下面的管理关注事项登记里。</li>
         <li>核对金额和日期，再保存。PDF 原件也可以在下面选进来，按这家商铺归档。</li>
       </ol>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -353,7 +360,7 @@ form .grid{display:grid;grid-template-columns:1fr 1fr;gap:13px 15px;margin-top:1
       <p>合同 PDF 和报表 PDF 分开归档，都只存在这台手机/电脑的浏览器里，不上传、不会放到公开仓库。换手机时 PDF 原件要自己另存一份。</p>
       <div class="file-list" id="pendingFiles"></div>
       <div class="file-list" id="existingFiles"></div>
-      <textarea class="paste" id="pasteText" placeholder="把聪明蛋整理好的合同条款粘贴到这里，再点下面的按钮。&#10;也可以粘贴合同原文，页面会尽量把关键信息挑出来填好。"></textarea>
+      <textarea class="paste" id="pasteText" placeholder="把聪明蛋整理好的合同条款粘贴到这里，再点下面的按钮。&#10;也可以粘贴合同原文，页面会尽量把关键信息挑出来填好。&#10;管理关注行这样写也能识别：管理关注：欠款风险|对方经营不好先按月付，欠款按合同口径登记|2027-01-15|紧急"></textarea>
       <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn primary" id="btnImportText" type="button" style="flex:none">导入并填入下面</button>
         <button class="btn" id="btnPickText" type="button">从文件导入（.txt）</button>
@@ -505,6 +512,12 @@ form .grid{display:grid;grid-template-columns:1fr 1fr;gap:13px 15px;margin-top:1
           <textarea name="percentageNote" placeholder="如：月营业收入超过 30 万元的，超出部分按 5% 计提扣点租金，与固定租金一并支付；未达到的按固定租金支付"></textarea>
         </div>
 
+        <div class="group-title">管理关注事项登记</div>
+        <div class="field full"><label>这家需要盯住的事（每行一条，格式：类别|事项|提醒日期|等级；等级填紧急/重要/一般，没有日期或等级可留空）</label>
+          <textarea name="watchListText" style="min-height:118px" placeholder="到期续租预警|到期前提前谈续租或退租，确认通知期限|2027-02-28|重要&#10;涨租时间|下一阶段租金上调，收款按新单价并核对保证金|2027-04-01|一般&#10;扣点报表催收|每月5号前催营业报表，核对是否达到扣点门槛||重要&#10;欠款风险|对方经营不好先按月付，欠款仍按合同口径登记||紧急&#10;合同笔误更正|合同某处日期/面积写错，核对原文后签补充协议更正||重要&#10;保证金补足|涨租后保证金差额待补||重要&#10;车位收费确认|车位收费标准和收款周期待确认，避免漏收||一般"></textarea>
+          <span style="color:var(--muted);font-size:13px">导入文本里的「管理关注」行会自动填到这里。保存后在首页「管理关注事项」和这家商铺详情里都能看到，并带到期/涨租倒计时；处理完的在详情里标记已处理。页面还会按合同自动生成到期、涨租、扣点报表、欠款、日期笔误、保证金等关注项，不用重复登记。</span>
+        </div>
+
         <div class="group-title">注意事项</div>
         <div class="field full"><label>违约责任</label>
           <textarea name="breach" placeholder="如：逾期超过 15 天出租方有权解除合同，保证金不退"></textarea>
@@ -547,14 +560,20 @@ form .grid{display:grid;grid-template-columns:1fr 1fr;gap:13px 15px;margin-top:1
   </section>
 
   <section class="card">
+    <h2>📌 管理关注事项</h2>
+    <p class="hint">从管理者角度盯住每家合同：到期续租预警、涨租时间、扣点报表催收、欠款风险、合同笔误更正、保证金补足、车位收费确认等。标「登记」的是你或导入文本里登记的，标「自动」的是页面按合同条款和欠款情况生成的；带日期的显示倒计时，紧急的排最前。处理完的登记事项点「标记已处理」就会从这里消失，详情里还能恢复。</p>
+    <div id="watchList"></div>
+  </section>
+
+  <section class="card">
     <h2>📅 关键日期总览</h2>
-    <p class="hint">按日期排序：实际交付、租金起算、涨租、付款、报表提交、续租通知最晚日、合同到期、保证金退还。付款日按每家选的收款节奏算，金额是部分收款后还欠的剩余。</p>
+    <p class="hint">按日期排序：实际交付、租金起算、涨租、付款、报表提交、管理关注提醒日、续租通知最晚日、合同到期、保证金退还。付款日按每家选的收款节奏算，金额是部分收款后还欠的剩余。</p>
     <div id="keyDates"></div>
   </section>
 
   <section class="card">
     <h2>⏰ 到期 / 续租通知提醒</h2>
-    <p class="hint">即将到期和已过续租/退租通知期限的商铺排在前面。</p>
+    <p class="hint">即将到期和已过续租/退租通知期限的商铺排在前面，并显示到期倒计时、下次涨租倒计时和待处理的管理关注事项数。</p>
     <div id="expiryList"></div>
   </section>
 
@@ -608,10 +627,11 @@ form .grid{display:grid;grid-template-columns:1fr 1fr;gap:13px 15px;margin-top:1
 
   <section class="card">
     <h2>全部商铺</h2>
-    <p class="hint">点开每家商铺，可以看欠款登记（按合同期＋按月明细）、阶梯租金、从合同开始到到期的每月/每季度应收表、每期收款销账记录、合同注意事项和归档的 PDF。</p>
+    <p class="hint">点开每家商铺，可以看管理关注事项和到期/涨租倒计时、欠款登记（按合同期＋按月明细）、阶梯租金、从合同开始到到期的每月/每季度应收表、每期收款销账记录、合同注意事项和归档的 PDF。</p>
     <div class="filters">
       <button class="chip on" data-filter="all" type="button">全部</button>
       <button class="chip" data-filter="due" type="button">待收 / 逾期</button>
+      <button class="chip" data-filter="watch" type="button">管理关注</button>
       <button class="chip" data-filter="expiring" type="button">快到期</button>
       <button class="chip" data-filter="report" type="button">报表待交</button>
       <input class="search" id="search" type="search" placeholder="搜商铺名、承租方、地址">
@@ -633,7 +653,7 @@ form .grid{display:grid;grid-template-columns:1fr 1fr;gap:13px 15px;margin-top:1
     </div>
   </section>
 
-  <div class="foot">应收日按每家选的收款节奏计算（按起租日推季度提前 1 个月，或自然季度＋自然半年物业费）；欠款按合同口径登记，部分收款销账后剩余按月列明。打开页面时会显示提醒，想让手机到日子自动响，请用「导出日历提醒」导入手机日历。</div>
+  <div class="foot">应收日按每家选的收款节奏计算（按起租日推季度提前 1 个月，或自然季度＋自然半年物业费）；欠款按合同口径登记，部分收款销账后剩余按月列明。管理关注事项按每家登记，页面另按合同自动生成到期、涨租、扣点报表、欠款、笔误和保证金等关注项并显示倒计时。打开页面时会显示提醒，想让手机到日子自动响，请用「导出日历提醒」导入手机日历（管理关注提醒日和涨租日也会一并导出）。</div>
 </div>
 <input type="file" id="shopPdfInput" accept="application/pdf,.pdf" multiple hidden>
 <input type="file" id="revenueFileInput" accept=".pdf,.xlsx,.xls,.csv,.tsv,.txt,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain" multiple hidden>
@@ -1723,6 +1743,447 @@ function dateDiscrepancyText(c){
     parts.push("合同到期日 " + fmtDate(end) + "，按起算日推算应为 " + fmtDate(de) + "，两者不一致，请核对");
   return parts.join("；");
 }
+/* ---------- 管理关注事项 ---------- */
+var WATCH_CATEGORIES = ["到期续租预警","涨租时间","扣点报表催收","欠款风险","合同笔误更正",
+  "保证金补足","车位收费确认","付款发票核对","物业费确认","数据待补","其他关注"];
+function watchLevelText(level){
+  return level === "high" ? "紧急" : level === "low" ? "一般" : "重要";
+}
+function watchLevelRank(level){ return level === "high" ? 0 : level === "low" ? 2 : 1; }
+function watchLevelClass(level){
+  return level === "high" ? "red" : level === "low" ? "gray" : "amber";
+}
+function inferWatchCategory(text){
+  var s = String(text || "");
+  if(/笔误|写错|更正|不一致|对不上/.test(s)) return "合同笔误更正";
+  if(/车位|停车/.test(s)) return "车位收费确认";
+  if(/保证金|押金/.test(s)) return "保证金补足";
+  if(/扣点|报表|营业收入|营业额/.test(s)) return "扣点报表催收";
+  if(/欠款|欠租|欠费|逾期未付|未收到|经营不好|按月付|月付/.test(s)) return "欠款风险";
+  if(/涨租|递增|上调|新阶段|租金变为|单价变为/.test(s)) return "涨租时间";
+  if(/到期|续租|退租|通知期限|优先承租/.test(s)) return "到期续租预警";
+  if(/发票|付款人|抬头/.test(s)) return "付款发票核对";
+  if(/物业费/.test(s)) return "物业费确认";
+  return "其他关注";
+}
+function defaultWatchLevel(category){
+  if(category === "欠款风险") return "high";
+  if(category === "涨租时间" || category === "车位收费确认") return "low";
+  return "medium";
+}
+function parseWatchLine(line){
+  var s = String(line || "").trim().replace(/^(?:[-*·•]\s*|\d+\s*[.、)]\s*)/, "");
+  s = s.replace(/^(?:\[管理关注\]|管理关注事项登记|管理关注事项|管理关注|关注事项登记|关注事项)\s*(?:[-—:：]\s*)?/, "").trim();
+  if(!s || /^(无|没有|未约定|不适用)$/.test(s)) return null;
+  if(/^类别\s*[|｜]/.test(s)) return null;
+  if(/示例/.test(s) && /替换|删掉|删除/.test(s)) return null;
+  if(/每行一条|类别用|等级用/.test(s) && s.indexOf("|") < 0 && s.indexOf("｜") < 0) return null;
+  var parts = s.split(/[|｜]/).map(function(x){ return x.trim(); });
+  var category = "", level = "", dueDate = "", status = "open";
+  var texts = [];
+  parts.forEach(function(part, idx){
+    if(!part) return;
+    if(idx === 0 && WATCH_CATEGORIES.indexOf(part) >= 0){ category = part; return; }
+    if(/^(紧急|高|重要|中|一般|低)$/.test(part)){
+      level = /紧急|高/.test(part) ? "high" : /一般|低/.test(part) ? "low" : "medium";
+      return;
+    }
+    if(/^(已处理|已完成|已解决|已办结)$/.test(part)){ status = "done"; return; }
+    var lv = part.match(/^(?:等级|重要程度)\s*[：:]?\s*(紧急|重要|一般|高|中|低)$/);
+    if(lv){
+      level = /紧急|高/.test(lv[1]) ? "high" : /一般|低/.test(lv[1]) ? "low" : "medium";
+      return;
+    }
+    if(/^(?:提醒日期|提醒日|日期|期限)\s*[：:]/.test(part)){
+      dueDate = toIsoDate(part) || dueDate;
+      return;
+    }
+    if(/^\d{4}\s*[-年\/\.]\s*\d{1,2}\s*[-月\/\.]\s*\d{1,2}\s*日?$/.test(part)){
+      dueDate = toIsoDate(part) || dueDate;
+      return;
+    }
+    texts.push(part);
+  });
+  var text = texts.join("；").trim();
+  if(!category){
+    var head = text.match(/^([^：:，,；;]{2,10})\s*[：:—-]\s*(.+)$/);
+    if(head && WATCH_CATEGORIES.indexOf(head[1].trim()) >= 0){
+      category = head[1].trim();
+      text = head[2].trim();
+    }
+  }
+  if(!text) return null;
+  if(!category) category = inferWatchCategory(text);
+  if(!level){
+    var lm = text.match(/[（(【\[]\s*(紧急|重要|一般)\s*[）)】\]]\s*$/);
+    if(lm){
+      level = lm[1] === "紧急" ? "high" : lm[1] === "一般" ? "low" : "medium";
+      text = text.slice(0, lm.index).trim();
+    }
+  }
+  if(!dueDate){
+    var dm = text.match(/(?:提醒|期限|截止|最晚|在)\s*(?:日期)?\s*[：:]?\s*(\d{4}\s*[-年\/\.]\s*\d{1,2}\s*[-月\/\.]\s*\d{1,2}\s*日?)/);
+    if(dm) dueDate = toIsoDate(dm[1]);
+    else if(category === "到期续租预警" || category === "涨租时间"){
+      var em = text.match(/(\d{4}\s*[-年\/\.]\s*\d{1,2}\s*[-月\/\.]\s*\d{1,2}\s*日?)/);
+      if(em) dueDate = toIsoDate(em[1]);
+    }
+  }
+  if(!level) level = defaultWatchLevel(category);
+  return {
+    id: "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+    category: category, text: text, dueDate: dueDate || "",
+    level: level, status: status, source: "登记"
+  };
+}
+function parseWatchText(text){
+  var items = [], seen = {};
+  String(text || "").split(/\n/).forEach(function(line){
+    var item = parseWatchLine(line);
+    if(!item) return;
+    var key = item.category + "|" + item.text + "|" + item.dueDate;
+    if(seen[key]) return;
+    seen[key] = true;
+    items.push(item);
+  });
+  return items;
+}
+function serializeWatchItems(items){
+  return (items || []).map(function(it){
+    var parts = [it.category || inferWatchCategory(it.text), String(it.text || "").replace(/[|｜\n]/g, "；"),
+      it.dueDate || "", watchLevelText(it.level)];
+    if(it.status === "done") parts.push("已处理");
+    return parts.join("|");
+  }).join("\n");
+}
+function watchItemsOf(c){
+  return (c.watchItems || []).filter(function(it){ return it && it.text; }).map(function(it){
+    return {
+      id: it.id || ("w" + Math.random().toString(36).slice(2, 8)),
+      category: it.category || inferWatchCategory(it.text),
+      text: it.text, title: it.title || "",
+      dueDate: it.dueDate || it.remindDate || it.date || "",
+      level: it.level || defaultWatchLevel(it.category || inferWatchCategory(it.text)),
+      status: it.status === "done" ? "done" : "open",
+      source: it.source || "登记", auto: false
+    };
+  });
+}
+function countdownText(date){
+  if(!date) return "";
+  var d = daysBetween(today(), date);
+  if(d < 0) return "已过 " + (-d) + " 天";
+  if(d === 0) return "就是今天";
+  if(d === 1) return "明天";
+  return "还有 " + d + " 天";
+}
+function nextRentIncrease(c){
+  var segs = rentSegments(c), t = today();
+  for(var i = 1; i < segs.length; i++){
+    if(segs[i].from <= t) continue;
+    var prev = segs[i - 1], cur = segs[i];
+    var changed = (prev.daily || cur.daily)
+      ? Math.abs((cur.daily || 0) - (prev.daily || 0)) > 0.0001
+      : Math.abs(cur.monthly - prev.monthly) > 0.01;
+    if(!changed) continue;
+    return {date: cur.from, fromMonthly: prev.monthly, toMonthly: cur.monthly,
+      fromDaily: prev.daily || 0, toDaily: cur.daily || 0,
+      diff: Math.round((cur.monthly - prev.monthly) * 100) / 100};
+  }
+  return null;
+}
+function derivedWatchItems(c){
+  var t = today(), out = [];
+  function add(category, level, title, text, date, dateLabel){
+    out.push({id: "auto-" + category, category: category, level: level, title: title,
+      text: text, dueDate: date ? iso(date) : "", dateLabel: dateLabel || "提醒日",
+      status: "open", source: "自动", auto: true});
+  }
+  var end = parseDate(c.end), notice = renewalNoticeDeadline(c);
+  if(end){
+    var endDays = daysBetween(t, end);
+    var noticeDays = notice ? daysBetween(t, notice) : null;
+    var level = endDays < 0 || (noticeDays != null && noticeDays < 0 && endDays >= 0) || endDays <= 90
+      ? "high" : endDays <= 180 ? "medium" : "low";
+    var detail = "合同 " + fmtDate(end) + "到期（" + countdownText(end) + "）" +
+      (notice ? "；续租/退租最晚通知日 " + fmtDate(notice) + "（" + countdownText(notice) + "）" +
+        (renewalNoticeText(c) ? "，约定" + renewalNoticeText(c) : "")
+        : "；未登记续租/退租通知期限，提前确认") +
+      (c.renewal ? "。" + c.renewal : "。提前谈续租还是退租，续租的话把新租金和期限谈定并签补充协议。");
+    add("到期续租预警", level,
+      endDays < 0 ? "合同已到期，确认续租或退租结算" : "到期续租预警",
+      detail, notice && noticeDays < 0 && endDays >= 0 ? notice : end,
+      notice && noticeDays < 0 && endDays >= 0 ? "最晚通知日" : "到期日");
+  }
+  var inc = nextRentIncrease(c);
+  if(inc){
+    var incDays = daysBetween(t, inc.date);
+    var incDetail = fmtDate(inc.date) + "起" +
+      (inc.toDaily
+        ? "日单价由 " + inc.fromDaily + " 元/天/㎡变为 " + inc.toDaily + " 元/天/㎡"
+        : "月租金由 " + money(inc.fromMonthly) + "变为 " + money(inc.toMonthly)) +
+      (inc.diff ? "（" + (inc.diff > 0 ? "涨 " : "降 ") + money(Math.abs(inc.diff)) + "/月" +
+        (inc.fromMonthly ? "，约 " + Math.abs(inc.diff / inc.fromMonthly * 100).toFixed(1) + "%" : "") + "）" : "") +
+      "（" + countdownText(inc.date) + "）。收款时按新阶段金额收" +
+      (c.depositTopUp === "yes" ? "，并按合同补足保证金差额。" :
+       c.depositTopUp === "no" ? "，保证金合同约定不补差额。" : "，并确认保证金是否要补足差额。");
+    add("涨租时间", incDays <= 90 ? "medium" : "low",
+      inc.diff < 0 ? "租金阶段变化" : "下次涨租", incDetail, inc.date, "涨租日");
+  }
+  var hasPercentage = !!(num(c.percentageThreshold) || num(c.percentageRate) || c.percentageNote);
+  if(hasPercentage || c.reportCycle){
+    var ps = percentageSummary(c);
+    if(hasPercentage && !c.reportCycle){
+      add("扣点报表催收", "medium", "有扣点条款，但未登记报表周期",
+        (ps ? ps.clause + "。" : "") + "还没填月报/季报和提交期限，页面没法按期催报表。点「编辑 / 补条款」补上报表周期和期限" +
+        (c.percentageNote ? "。扣点原文：" + c.percentageNote : "") + "。", null, "");
+    } else {
+      var rep = nextReportDue(c);
+      if(rep){
+        var repDays = daysBetween(t, rep.due);
+        add("扣点报表催收", repDays < 0 ? "high" : repDays <= 30 ? "medium" : "low",
+          repDays < 0 ? rep.label + "报表逾期未交" : "催收" + rep.label + "营业报表",
+          rep.label + "报表提交期限 " + fmtDate(rep.due) + "（" + countdownText(rep.due) + "，" +
+          reportRuleText(c) + "）" + (ps ? "。" + ps.text : "") +
+          (repDays < 0 && c.reportBreach ? "。不报违约约定：" + c.reportBreach : "") +
+          "。收到后核对营业收入有没有达到扣点门槛。",
+          rep.due, "报表提交期限");
+      } else if(ps && ps.reached){
+        add("扣点报表催收", "high", "报表收入已达到扣点门槛", ps.text, null, "");
+      }
+    }
+  }
+  var arr = arrearsOf(c);
+  if(arr.total > 0.005){
+    var oldest = arr.items[0];
+    var oldestDays = daysBetween(t, oldest.due);
+    var partialCount = arr.items.filter(function(p){ return p.partial; }).length;
+    add("欠款风险", "high", "欠款 " + money(arr.total) + " 未收清",
+      "按合同口径还欠 " + money(arr.total) + "（租金 " + money(arr.rent) + "＋物业费 " +
+      money(arr.property) + "），共 " + arr.items.length + " 期已到应收日未收清" +
+      (partialCount ? "，其中 " + partialCount + " 期只收到一部分" : "") +
+      "；最早一期应收日 " + fmtDate(oldest.due) +
+      (oldestDays < 0 ? "，已逾期 " + (-oldestDays) + " 天" : "，已到应收日") +
+      "，还欠 " + money(oldest.remaining) + "（" + monthlyRemainingText(oldest) + "）。" +
+      "不管对方实际月付还是季付，登记都按合同口径，实收多少销多少；持续催收并留好凭证。",
+      oldest.due, "最早应收日");
+  }
+  var disc = dateDiscrepancyText(c);
+  if(disc){
+    add("合同笔误更正", "medium", "合同日期口径不一致，待核对更正",
+      disc + "。核对合同原文和实际交付情况，确认以哪个日期为准；确属笔误的签补充协议更正，不要只改页面登记。",
+      null, "");
+  }
+  if(c.rentSteps && !stagesOf(c).length){
+    add("合同笔误更正", "medium", "阶梯租金文字未能解析",
+      "阶梯租金里写的内容页面没识别出每段起止日期和金额，应收金额可能不准。按「2026-01-01 至 2026-12-31 每月8000元」或日单价格式改写后保存。",
+      null, "");
+  }
+  var dinfo = depositInfo(c);
+  if(dinfo.expected && dinfo.shortfall > 0.005){
+    add("保证金补足", "high", "保证金未足额，还差 " + money(dinfo.shortfall),
+      "合同应收保证金 " + money(dinfo.expected) + "，已登记收到 " + money(dinfo.received) +
+      "，还差 " + money(dinfo.shortfall) + "。向承租方催缴差额并登记收款日期和付款人。",
+      null, "");
+  } else if(dinfo.topUp > 0.005){
+    add("保证金补足", c.depositTopUp === "yes" ? "medium" : "low",
+      "保证金差额 " + money(dinfo.topUp) + (c.depositTopUp === "yes" ? "待补足" : "待确认是否补足"),
+      "租金阶段变化后，按 " + (c.depositMonths || 2) + " 个月现租金算保证金应为 " +
+      money(dinfo.currentRequired) + "，已收 " + money(dinfo.received) + "，差额 " +
+      money(dinfo.topUp) + (c.depositTopUp === "yes" ? "，合同约定需要补足，记得催收。"
+        : "，请按合同确认是否需要补足。"), null, "");
+  }
+  if(dinfo.refundDate && !c.depositRefunded && daysBetween(t, dinfo.refundDate) <= 90){
+    add("保证金补足", daysBetween(t, dinfo.refundDate) < 0 ? "high" : "medium",
+      "保证金应退 " + money(dinfo.received),
+      "应退日期 " + fmtDate(dinfo.refundDate) + "（" + countdownText(dinfo.refundDate) + "）" +
+      (c.depositRefundTerms ? "。退还条件：" + c.depositRefundTerms : "。退还前先结清欠款、水电和房屋损坏扣款。") +
+      (c.depositDeductions ? "。已有扣款记录：" + c.depositDeductions : ""),
+      dinfo.refundDate, "保证金应退日");
+  }
+  var manualOpen = watchItemsOf(c).filter(function(it){ return it.status === "open"; });
+  var hasManualParking = manualOpen.some(function(it){ return it.category === "车位收费确认"; });
+  if(!hasManualParking){
+    var parkingText = [c.otherNotes, c.remarks, c.utilities, c.propertyFee, c.payNote]
+      .filter(Boolean).join("；");
+    var pm = parkingText.match(/[^。；\n]{0,40}(?:车位|停车)[^。；\n]{0,60}/);
+    if(pm){
+      add("车位收费确认", "medium", "车位收费待确认",
+        "合同登记里提到：「" + pm[0].trim() + "」。确认车位收费标准、收款周期和是否已收，避免漏收；确认后在下面登记一条车位收费事项并标记处理情况。",
+        null, "");
+    }
+  }
+  var mismatchCount = mismatchRecords(c).length;
+  if(mismatchCount){
+    add("付款发票核对", "medium", "合同/付款/发票不一致 " + mismatchCount + " 笔",
+      "已有 " + mismatchCount + " 笔收款的实际付款人或发票抬头与合同签约方不一致，对账和税务上要核对清楚，必要时让对方书面确认付款关系。",
+      null, "");
+  }
+  if(end && end >= t && !propertyMonthlyAmount(c)){
+    add("数据待补", "medium", "物业费算不出来",
+      "还没填面积或物业费月金额，物业费应收和欠款登记不完整。点「编辑 / 补条款」补上面积（物业费按面积×单价×月份算）或直接填月金额。",
+      null, "");
+  } else if(end && end >= t && (c.propertyUnitPrice === "" || c.propertyUnitPrice == null) && !num(c.propertyMonthly)){
+    add("物业费确认", "low", "物业费单价按默认口径计算",
+      "物业费单价没单独登记，页面按默认 10 元/㎡/月计算，月物业费 " +
+      money(propertyMonthlyAmount(c)) + "。和合同/物业协议核对口径，不一致就改单价或填月金额。",
+      null, "");
+  }
+  return out;
+}
+function sortWatchItems(items){
+  return items.slice().sort(function(a, b){
+    var r = watchLevelRank(a.level) - watchLevelRank(b.level);
+    if(r) return r;
+    var da = a.dueDate || "9999-12-31", db = b.dueDate || "9999-12-31";
+    if(da !== db) return da < db ? -1 : 1;
+    return 0;
+  });
+}
+function allWatchItems(c){
+  var manual = watchItemsOf(c);
+  var open = sortWatchItems(manual.filter(function(it){ return it.status === "open"; })
+    .concat(derivedWatchItems(c)));
+  var done = manual.filter(function(it){ return it.status === "done"; });
+  return {open: open, done: done};
+}
+function watchSummary(c){
+  var all = allWatchItems(c);
+  var high = all.open.filter(function(it){ return it.level === "high"; }).length;
+  var medium = all.open.filter(function(it){ return it.level === "medium"; }).length;
+  var manual = all.open.filter(function(it){ return !it.auto; }).length;
+  return {open: all.open, done: all.done, openCount: all.open.length,
+    high: high, medium: medium, low: all.open.length - high - medium,
+    manual: manual, auto: all.open.length - manual,
+    focusCount: all.open.filter(function(it){ return !it.auto || it.level !== "low"; }).length};
+}
+function watchItemHtml(c, item, opts){
+  opts = opts || {};
+  var date = parseDate(item.dueDate);
+  var dateTag = date
+    ? '<span class="tag ' + (daysBetween(today(), date) < 0 ? "red" :
+        daysBetween(today(), date) <= 30 ? "amber" : "blue") + '">' +
+      esc(item.dateLabel || "提醒日") + " " + fmtShort(date) + " · " + countdownText(date) + "</span>"
+    : "";
+  var ops = "";
+  if(!item.auto){
+    ops = '<div class="ops">' +
+      (item.status === "done"
+        ? '<button class="btn small" data-act="toggleWatch" data-id="' + c.id + '" data-key="' + item.id + '">恢复待处理</button>'
+        : '<button class="btn small" data-act="toggleWatch" data-id="' + c.id + '" data-key="' + item.id + '">✓ 标记已处理</button>') +
+      (opts.detail
+        ? '<button class="btn small danger" data-act="delWatch" data-id="' + c.id + '" data-key="' + item.id + '">删除这条</button>'
+        : "") +
+      "</div>";
+  }
+  return '<div class="remind' + (item.status === "done" ? " watch-done" : "") + '">' +
+    '<div class="dot ' + (item.level === "high" ? "red" : item.level === "low" ? "blue" : "") + '"></div>' +
+    '<div class="main"><div class="title">' +
+      (opts.showShop ? esc(c.shop) + " · " : "") + esc(item.title || item.category) +
+      '<span class="tag ' + watchLevelClass(item.level) + '">' + watchLevelText(item.level) + "</span>" +
+      '<span class="tag gray">' + esc(item.category) + "</span>" +
+      '<span class="tag ' + (item.auto ? "blue" : "green") + '">' + (item.auto ? "自动" : "登记") + "</span>" +
+      (item.status === "done" ? '<span class="tag green">已处理</span>' : "") + dateTag +
+    '</div><div class="meta">' +
+      (opts.showShop ? esc(c.tenant) + " · " : "") + esc(item.text) +
+    "</div>" + ops + "</div></div>";
+}
+function renderWatchList(){
+  var box = $("watchList");
+  if(!box) return;
+  if(!contracts.length){
+    box.innerHTML = '<div class="empty">还没有合同。录入合同时，在表单的「管理关注事项登记」里逐行写下这家要盯住的事；' +
+      '导入整理文本时写「管理关注：类别|事项|提醒日期|等级」也会自动填入。录入后这里还会按合同自动生成到期续租、涨租、扣点报表、欠款、笔误和保证金等关注项，并显示倒计时。</div>';
+    return;
+  }
+  var t = today(), all = [], high = 0, medium = 0, low = 0, manual = 0;
+  var expiring180 = 0, increasing90 = 0;
+  contracts.forEach(function(c){
+    var end = parseDate(c.end);
+    if(end && end >= t && daysBetween(t, end) <= 180) expiring180++;
+    var inc = nextRentIncrease(c);
+    if(inc && daysBetween(t, inc.date) <= 90) increasing90++;
+    allWatchItems(c).open.forEach(function(item){
+      var date = parseDate(item.dueDate);
+      var show = !item.auto || item.level !== "low" ||
+        (date && daysBetween(t, date) <= 180);
+      if(!show) return;
+      all.push({c: c, item: item});
+      if(item.level === "high") high++;
+      else if(item.level === "low") low++;
+      else medium++;
+      if(!item.auto) manual++;
+    });
+  });
+  all.sort(function(a, b){
+    var r = watchLevelRank(a.item.level) - watchLevelRank(b.item.level);
+    if(r) return r;
+    var da = a.item.dueDate || "9999-12-31", db = b.item.dueDate || "9999-12-31";
+    return da < db ? -1 : da > db ? 1 : 0;
+  });
+  if(!all.length){
+    box.innerHTML = '<div class="empty">✅ 目前没有紧急或重要的管理关注事项。到期、涨租等远期事项在各家商铺详情里能看到倒计时。</div>';
+    return;
+  }
+  var shown = all.slice(0, 24);
+  box.innerHTML = '<p class="watch-summary">重点待关注 <b>' + all.length + '</b> 项：紧急 <b>' + high +
+    '</b> · 重要 <b>' + medium + '</b> · 一般 <b>' + low + '</b>（登记 ' + manual +
+    ' 项，自动生成 ' + (all.length - manual) + ' 项）。180 天内到期 <b>' + expiring180 +
+    '</b> 家，90 天内涨租 <b>' + increasing90 + '</b> 家。远期的一般事项在各家商铺详情里看倒计时。</p>' +
+    shown.map(function(x){ return watchItemHtml(x.c, x.item, {showShop: true}); }).join("") +
+    (all.length > shown.length
+      ? '<p class="hint" style="margin-top:10px">还有 ' + (all.length - shown.length) +
+        ' 项没在这里展开，在各家商铺详情的「管理关注事项」里能看全。</p>' : "");
+}
+function watchDetailHtml(c){
+  var t = today(), end = parseDate(c.end), notice = renewalNoticeDeadline(c);
+  var inc = nextRentIncrease(c);
+  var rep = c.reportCycle ? nextReportDue(c) : null;
+  var all = allWatchItems(c);
+  function kv(label, value, small){
+    return '<div class="kv"><div class="k">' + label + '</div><div class="v">' + value +
+      (small ? ' <small>' + small + "</small>" : "") + "</div></div>";
+  }
+  var countdowns = '<div class="shop-grid">' +
+    kv("合同到期倒计时", end ? countdownText(end) : "—",
+      end ? fmtShort(end) + "到期" : "未填到期日") +
+    kv("续租通知最晚日", notice ? countdownText(notice) : "未登记",
+      notice ? fmtShort(notice) + (renewalNoticeText(c) ? " · " + renewalNoticeText(c) : "")
+             : "补上通知期限后自动倒计时") +
+    kv("下次涨租倒计时", inc ? countdownText(inc.date) : "无",
+      inc ? fmtShort(inc.date) + "起月租金 " + money(inc.toMonthly) +
+            (inc.diff ? "（" + (inc.diff > 0 ? "涨 " : "降 ") + money(Math.abs(inc.diff)) + "）" : "")
+          : end && end >= t ? "到期前租金不再变化" : "合同已到期") +
+    kv("下次报表 / 扣点", rep ? countdownText(rep.due) : (c.reportCycle ? "已交齐" : "未登记周期"),
+      rep ? esc(rep.label) + "报表 " + fmtShort(rep.due) + "前交" +
+            (num(c.percentageRate) ? " · 扣点 " + esc(c.percentageRate) + "%" : "")
+          : num(c.percentageRate) ? "扣点 " + esc(c.percentageRate) + "%，补报表周期后自动催收" : "") +
+    "</div>";
+  var catOptions = WATCH_CATEGORIES.map(function(cat){
+    return '<option value="' + cat + '">' + cat + "</option>";
+  }).join("");
+  var addForm = '<div class="watch-form"><div class="record-head"><span>登记一条管理关注事项</span></div>' +
+    '<div class="record-grid">' +
+      '<div class="field"><label>类别</label><select id="watchCat-' + c.id + '">' + catOptions + "</select></div>" +
+      '<div class="field"><label>等级</label><select id="watchLevel-' + c.id + '">' +
+        '<option value="high">紧急</option><option value="medium" selected>重要</option>' +
+        '<option value="low">一般</option></select></div>' +
+      '<div class="field"><label>提醒日期（选填）</label><input type="date" id="watchDate-' + c.id + '"></div>' +
+      '<div class="field"><label>事项</label><input id="watchText-' + c.id + '" placeholder="如：车位费每月300元待确认是否已收"></div>' +
+    '</div><div class="shop-ops"><button class="btn small" data-act="addWatch" data-id="' + c.id +
+    '">＋ 登记这条关注事项</button></div>' +
+    '<p class="muted">也可以在「编辑 / 补条款」的表单里整批登记，或导入文本时写「管理关注：类别|事项|提醒日期|等级」自动填入。</p></div>';
+  return "<h3>管理关注事项（到期 / 涨租倒计时）</h3>" + countdowns +
+    (all.open.length
+      ? all.open.map(function(item){ return watchItemHtml(c, item, {detail: true}); }).join("")
+      : '<p class="muted">目前没有待处理的管理关注事项。</p>') +
+    (all.done.length
+      ? '<div class="subhead">已处理的登记事项</div>' +
+        all.done.map(function(item){ return watchItemHtml(c, item, {detail: true}); }).join("")
+      : "") +
+    addForm;
+}
+
 function keyDateEvents(c){
   var events = [];
   function add(date, type, label, amount){
@@ -1752,6 +2213,11 @@ function keyDateEvents(c){
   if(dinfo.refundDate && !c.depositRefunded) add(dinfo.refundDate, "保证金", "保证金应退", dinfo.received);
   derivedClauses(c).forEach(function(cl){
     if(cl.remindDate) add(parseDate(cl.remindDate), "条款", cl.category);
+  });
+  watchItemsOf(c).forEach(function(it){
+    if(it.status === "open" && it.dueDate)
+      add(parseDate(it.dueDate), "管理关注",
+        it.category + "（" + watchLevelText(it.level) + "）：" + it.text);
   });
   return events;
 }
@@ -1795,11 +2261,17 @@ function renderKeyDates(){
     else if(endDays <= 90){ status = endDays + " 天后到期"; cls = "amber"; }
     else { status = endDays + " 天后到期"; cls = "green"; }
     var disc = dateDiscrepancyText(x.c);
+    var incX = nextRentIncrease(x.c);
+    var watchX = watchSummary(x.c);
     return '<div class="remind"><div class="dot ' + (cls === "red" ? "red" : cls === "amber" ? "" : "green") + '"></div>' +
-      '<div class="main"><div class="title">' + esc(x.c.shop) + '<span class="tag ' + cls + '">' + status + '</span></div>' +
-      '<div class="meta">' + esc(x.c.tenant) + ' · 合同到期 ' + fmtDate(x.end) +
-      (x.notice ? ' · 续租/退租最晚通知 ' + fmtDate(x.notice) +
+      '<div class="main"><div class="title">' + esc(x.c.shop) + '<span class="tag ' + cls + '">' + status + '</span>' +
+      (watchX.high ? '<span class="tag red">紧急关注 ' + watchX.high + ' 项</span>' : '') + '</div>' +
+      '<div class="meta">' + esc(x.c.tenant) + ' · 合同到期 ' + fmtDate(x.end) + '（' + countdownText(x.end) + '）' +
+      (x.notice ? ' · 续租/退租最晚通知 ' + fmtDate(x.notice) + '（' + countdownText(x.notice) + '）' +
         (renewalNoticeText(x.c) ? '（' + renewalNoticeText(x.c) + '）' : '') : ' · 未填通知期限') +
+      (incX ? ' · 下次涨租 ' + fmtDate(incX.date) + '（' + countdownText(incX.date) + '，月租金变为 ' +
+        money(incX.toMonthly) + '）' : ' · 到期前无涨租') +
+      ' · 管理关注待处理 ' + watchX.openCount + ' 项' +
       (disc ? '<br>⚠️ ' + esc(disc) : '') +
       (x.c.remarks ? '<br>备注：' + esc(x.c.remarks) : '') + '</div></div></div>';
   }).join("");
@@ -1964,6 +2436,7 @@ function render(){
   otherReminders.sort(function(a, b){ return a.date - b.date; });
   reportReminders.sort(function(a, b){ return a.p.due - b.p.due; });
   renderReminders(payReminders, otherReminders, dueSoonRent, dueSoonProperty, dueSoonUtilities);
+  renderWatchList();
   renderReportReminders(reportReminders);
   renderRevenueSummary();
   renderMismatchReminders(mismatches, percentageAlerts);
@@ -2355,7 +2828,15 @@ function renderShops(){
     if(!na && !nb) return 0; if(!na) return 1; if(!nb) return -1;
     return na.due - nb.due;
   }).filter(function(c){
-    if(q && (c.shop + c.tenant + (c.address || "")).toLowerCase().indexOf(q) < 0) return false;
+    if(q){
+      var watchText = watchItemsOf(c).map(function(it){
+        return it.category + it.text;
+      }).join("");
+      if((c.shop + c.tenant + (c.address || "") + watchText).toLowerCase().indexOf(q) < 0) return false;
+    }
+    if(filterMode === "watch"){
+      return watchSummary(c).focusCount > 0;
+    }
     if(filterMode === "due"){
       var n = nextUnpaid(c), pp = nextPropertyUnpaid(c);
       return (n && daysBetween(t, n.due) <= 30) || (pp && daysBetween(t, pp.due) <= 30) ||
@@ -2733,6 +3214,8 @@ function renderShops(){
 
     var mismatchCount = mismatchRecords(c).length;
     var psCard = percentageSummary(c);
+    var watchSum = watchSummary(c);
+    var incCard = nextRentIncrease(c);
 
     return '<article class="shop">' +
       '<div class="shop-head"><div>' +
@@ -2742,6 +3225,10 @@ function renderShops(){
           (c.address ? '<br>' + esc(c.address) : '') + '</div>' +
       '</div><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">' +
         '<span class="badge ' + st.cls + '">' + st.text + '</span>' +
+        (watchSum.focusCount
+          ? '<span class="badge ' + (watchSum.high ? "red" : "amber") + '">管理关注 ' +
+            watchSum.openCount + ' 项' + (watchSum.high ? "（紧急 " + watchSum.high + "）" : "") + '</span>'
+          : '') +
         '<span class="badge gray">' + collectModeText(c) + '</span>' +
         (mismatchCount ? '<span class="badge red">合同/付款/发票不一致 ' + mismatchCount + ' 笔</span>' : '') +
         (psCard && psCard.reached ? '<span class="badge red">⚠️ 可能触发扣点</span>' : '') +
@@ -2767,8 +3254,13 @@ function renderShops(){
           (nextReportDue(c) ? esc(nextReportDue(c).label) + ' <small>' + fmtShort(nextReportDue(c).due) + '前交</small>'
             : renewalNoticeDeadline(c) ? fmtShort(renewalNoticeDeadline(c)) + ' <small>最晚通知</small>' : '—') +
           '</div></div>' +
+        '<div class="kv"><div class="k">管理关注 / 到期·涨租倒计时</div><div class="v">' +
+          watchSum.openCount + ' 项待关注' +
+          (watchSum.high ? ' <small style="color:var(--red)">紧急 ' + watchSum.high + ' 项</small>' : '') +
+          ' <small>到期' + (end ? countdownText(end) : "—") +
+          (incCard ? ' · 涨租' + countdownText(incCard.date) : ' · 无涨租') + '</small></div></div>' +
       '</div>' +
-      '<details><summary>欠款登记、阶梯租金、付款表、报表、注意事项和 PDF</summary><div class="detail">' +
+      '<details><summary>管理关注事项、欠款登记、阶梯租金、付款表、报表、注意事项和 PDF</summary><div class="detail">' +
         '<p class="muted">合同 ' + fmtDate(start) + ' 至 ' + fmtDate(end) +
           (c.area ? ' · ' + esc(c.area) + '㎡' : '') + (c.useFor ? ' · ' + esc(c.useFor) : '') +
           ((c.freeRentFrom && c.freeRentTo)
@@ -2776,6 +3268,7 @@ function renderShops(){
             : (c.freeRent ? ' · 免租期：' + esc(c.freeRent) : '')) + '</p>' +
         (dateDiscrepancyText(c) ? '<p><span class="tag amber">日期差异</span> ' + esc(dateDiscrepancyText(c)) + '</p>' : '') +
         (c.remarks ? '<p><b>备注 / 特殊约定：</b>' + esc(c.remarks) + '</p>' : '') +
+        watchDetailHtml(c) +
         arrearsHtml(c) +
         '<p class="muted">' +
           (c.signingDate ? '签订 ' + esc(c.signingDate) + ' · ' : '') +
@@ -2839,6 +3332,7 @@ function openForm(c){
   $("formTitle").textContent = c ? "编辑：" + c.shop : "添加商铺合同";
   $("btnSave").textContent = c ? "保存修改" : "保存这家商铺";
   form.reset();
+  form.elements.watchListText.value = "";
   form.pastPaid.checked = true;
   $("pasteText").value = "";
   $("importProgress").textContent = "";
@@ -2849,6 +3343,7 @@ function openForm(c){
     FORM_FIELDS.forEach(function(k){
       if(form.elements[k] && c[k] != null) form.elements[k].value = c[k];
     });
+    form.elements.watchListText.value = serializeWatchItems(watchItemsOf(c));
     if(!c.collectMode) form.elements.collectMode.value = "anchor";
     if(!c.advanceMonths) form.elements.advanceMonths.value = "1";
     if(!c.propertyAdvanceMonths) form.elements.propertyAdvanceMonths.value = "1";
@@ -2888,10 +3383,18 @@ form.addEventListener("submit", function(ev){
     data.rentType = "month";
   }
 
+  data.watchItems = parseWatchText(form.elements.watchListText.value);
   var isNew = !editingId;
   var modeSwitched = false;
   if(editingId){
     var old = contracts.filter(function(c){ return c.id === editingId; })[0];
+    var oldWatch = watchItemsOf(old);
+    data.watchItems.forEach(function(it){
+      var prev = oldWatch.filter(function(x){
+        return x.category === it.category && x.text === it.text && x.dueDate === it.dueDate;
+      })[0];
+      if(prev) it.id = prev.id;
+    });
     data.id = editingId; data.paid = old.paid || {};
     data.reports = old.reports || {}; data.payments = old.payments || {};
     data.propertyPaid = old.propertyPaid || {}; data.propertyPayments = old.propertyPayments || {};
@@ -2917,7 +3420,9 @@ form.addEventListener("submit", function(ev){
   }
   save();
   var files = pendingPdfs.slice();
-  var done = function(msg){ closeForm(); render(); toast(msg); maybeNotify(); };
+  var watchNote = data.watchItems.length
+    ? "，管理关注事项已登记 " + data.watchItems.length + " 项（首页和详情可看倒计时）" : "";
+  var done = function(msg){ closeForm(); render(); toast(msg + watchNote); maybeNotify(); };
   if(files.length){
     Promise.all(files.map(function(item){ return storePdf(data.id, item.file, item.cat); }))
       .then(function(){ done((isNew ? "已添加「" + data.shop + "」" : "已保存修改") + "，PDF 已归档到本机"); })
@@ -3219,6 +3724,36 @@ document.addEventListener("click", function(ev){
     }
     fillUtilityForm(c, parsed);
     toast("已填入提取结果，核对后点「保存这个月水电费」");
+  } else if(act === "addWatch"){
+    var wText = ($("watchText-" + c.id) || {}).value || "";
+    wText = wText.trim();
+    if(!wText){ toast("先写清这条关注事项"); var wi = $("watchText-" + c.id); if(wi) wi.focus(); return; }
+    c.watchItems = watchItemsOf(c);
+    c.watchItems.push({
+      id: "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+      category: ($("watchCat-" + c.id) || {}).value || inferWatchCategory(wText),
+      text: wText,
+      dueDate: ($("watchDate-" + c.id) || {}).value || "",
+      level: ($("watchLevel-" + c.id) || {}).value || "medium",
+      status: "open", source: "登记"
+    });
+    save(); render();
+    toast("管理关注事项已登记，首页和这家详情里都能看到");
+  } else if(act === "toggleWatch"){
+    c.watchItems = watchItemsOf(c);
+    var wItem = c.watchItems.filter(function(x){ return x.id === btn.dataset.key; })[0];
+    if(!wItem) return;
+    wItem.status = wItem.status === "done" ? "open" : "done";
+    save(); render();
+    toast(wItem.status === "done" ? "已标记处理完，首页不再显示这条" : "已恢复为待处理");
+  } else if(act === "delWatch"){
+    if(btn.dataset.confirm === "1"){
+      c.watchItems = watchItemsOf(c).filter(function(x){ return x.id !== btn.dataset.key; });
+      save(); render(); toast("已删除这条管理关注事项");
+    } else {
+      btn.dataset.confirm = "1"; btn.textContent = "再点确认删除";
+      setTimeout(function(){ btn.dataset.confirm = ""; btn.textContent = "删除这条"; }, 3500);
+    }
   } else if(act === "depositRefunded"){
     c.depositRefunded = true;
     save(); render(); toast("已记为保证金已退还");
@@ -4331,6 +4866,9 @@ var EXTRACT_TEMPLATE = [
   "消防和证照：",
   "备注/特殊约定：",
   "其他注意事项：",
+  "管理关注事项：（从管理者角度登记这家合同需要盯住的地方，每行一条，格式：类别|事项|提醒日期|等级；类别用：到期续租预警/涨租时间/扣点报表催收/欠款风险/合同笔误更正/保证金补足/车位收费确认/付款发票核对/其他关注；等级用紧急/重要/一般，没有日期或等级可留空。到期和续租通知期限、涨租时间和新单价、扣点报表催收、欠款或经营风险、合同笔误或日期对不上、保证金未足额或涨租后补足、车位收费标准和周期，都要逐项写清；没有的类别不要编造）",
+  "到期续租预警|（示例，替换成这家合同的真实事项，没有就删掉）到期前提前谈续租或退租|2027-02-28|重要",
+  "合同笔误更正|（示例，替换成这家合同的真实事项，没有就删掉）合同某处日期与实际交付对不上，待核对更正||重要",
   "条款清单：（每行一条，格式：类别|合同原文要点|触发条件|金额/计算公式|条款号或页码）",
   "逾期付款滞纳金|逾期每日按欠租万分之五计收|逾期付款|欠租×0.05%×逾期天数|第8条第1款"
 ].join("\n");
@@ -4396,6 +4934,7 @@ var LABEL_MAP = [
   [/^(保险)$/, "insurance"],
   [/^(消防和证照|消防|证照)$/, "fireLicense"],
   [/^(条款清单|违约条款清单)$/, "clauseList"],
+  [/^(管理关注事项登记|管理关注事项|管理关注|关注事项登记|关注事项)$/, "watchList"],
   [/^(备注\/特殊约定|备注|特殊约定)$/, "remarks"],
   [/^(其他注意事项|注意事项|其他)$/, "otherNotes"]
 ];
@@ -4513,6 +5052,10 @@ function normalizeImported(raw){
       if(nm) out.renewalNoticeMonths = nm[1];
       else if(nd) out.renewalNoticeDays = nd[1];
     }
+    else if(k === "watchList" || k === "watchItems" || k === "managementWatch" ||
+            k === "managementNotes" || k === "attentionItems"){
+      out.watchList = (out.watchList ? out.watchList + "\n" : "") + v;
+    }
     else out[k] = v;
   });
   if(!out.start && out.contractStartDate) out.start = out.contractStartDate;
@@ -4529,6 +5072,14 @@ function parseLabeledText(text){
   var lines = String(text).split(/\n/);
   var raw = {}, currentKey = null;
   lines.forEach(function(line){
+    var wm = line.match(/^\s*(?:[-*·•]\s*)?(?:\[管理关注\]|管理关注事项登记|管理关注事项|管理关注|关注事项登记|关注事项)\s*(?:[-—:：]\s*)?(.*)$/);
+    if(wm && !/^(登记|事项登记)$/.test((wm[1] || "").trim())){
+      currentKey = "watchList";
+      var wrest = (wm[1] || "").trim();
+      if(wrest && !/^[（(]/.test(wrest))
+        raw.watchList = (raw.watchList ? raw.watchList + "\n" : "") + wrest;
+      return;
+    }
     var m = line.match(/^\s*(?:[-*·\d]+\s*[.、]?\s*)?([^：:\n]{2,20})\s*[：:]\s*(.*)$/);
     var matched = null;
     if(m){
@@ -4684,6 +5235,8 @@ function importTextToForm(text){
               rec.reports = rec.reports || {}; rec.payments = rec.payments || {};
               rec.propertyPaid = {}; rec.propertyPayments = {};
               rec.utilitiesRecords = rec.utilitiesRecords || []; rec.recon = rec.recon || {};
+              rec.watchItems = parseWatchText(rec.watchList || "");
+              delete rec.watchList;
               markPastPeriodsPaid(rec);
               markPastReportsSubmitted(rec);
               contracts.push(rec); added++;
@@ -4698,7 +5251,13 @@ function importTextToForm(text){
   if(!parsed){
     var labeled = parseLabeledText(text);
     if(Object.keys(labeled).length >= 3) parsed = normalizeImported(labeled);
-    else parsed = normalizeImported(parseRawContract(text));
+    else{
+      parsed = normalizeImported(parseRawContract(text));
+      if(labeled.watchList && !parsed.watchList) parsed.watchList = labeled.watchList;
+    }
+  } else if(!parsed.watchList){
+    var labeledWatch = parseLabeledText(text).watchList;
+    if(labeledWatch) parsed.watchList = labeledWatch;
   }
   if(parsed.rentSteps && !parsed.rentAmount){
     var stages = parseRentStages(parsed.rentSteps, parsed.start);
@@ -4713,14 +5272,31 @@ function importTextToForm(text){
     }).filter(Boolean);
     delete parsed.clauseList;
   }
+  var watchImported = 0;
+  if(parsed.watchList){
+    var newWatch = parseWatchText(parsed.watchList);
+    if(newWatch.length){
+      var mergedWatch = parseWatchText(form.elements.watchListText.value);
+      newWatch.forEach(function(it){
+        var dup = mergedWatch.some(function(x){
+          return x.category === it.category && x.text === it.text && x.dueDate === it.dueDate;
+        });
+        if(!dup){ mergedWatch.push(it); watchImported++; }
+      });
+      form.elements.watchListText.value = serializeWatchItems(mergedWatch);
+    }
+    delete parsed.watchList;
+  }
   var count = 0;
   Object.keys(parsed).forEach(function(k){
     if(form.elements[k]){ form.elements[k].value = parsed[k]; count++; }
   });
   if(!form.elements.shop.value && parsed.address)
     form.elements.shop.value = parsed.address.slice(0, 18);
-  progress.textContent = count
-    ? "已导入 " + count + " 项并填入下面，请逐项核对金额、应收日约定和日期，再保存。"
+  progress.textContent = count || watchImported
+    ? "已导入 " + count + " 项并填入下面" +
+      (watchImported ? "，其中管理关注事项 " + watchImported + " 条已填入登记框" : "") +
+      "，请逐项核对金额、应收日约定、日期和关注事项，再保存。"
     : "没识别出关键信息。请确认粘贴的是聪明蛋整理好的条款，或直接手动填写。";
 }
 function mapJsonKeys(obj){
@@ -4746,12 +5322,26 @@ function mapJsonKeys(obj){
     propertyUnitPrice:"propertyUnitPrice", propertyUnit:"propertyUnit", propertyMonthly:"propertyMonthly",
     propertyStartMonth:"propertyStartMonth", propertyCycleMonths:"propertyCycleMonths",
     propertyAdvanceMonths:"propertyAdvanceMonths", propertyAdvanceDays:"propertyAdvanceDays",
-    propertyPayDay:"propertyPayDay", otherNotes:"otherNotes"
+    propertyPayDay:"propertyPayDay", otherNotes:"otherNotes",
+    watchItems:"watchList", watchList:"watchList", managementWatch:"watchList",
+    managementNotes:"watchList", attentionItems:"watchList"
   };
   var raw = {};
   Object.keys(obj).forEach(function(k){
     var v = obj[k];
-    if(Array.isArray(v)){
+    if(map[k] === "watchList" && Array.isArray(v)){
+      v = v.map(function(item){
+        if(item && typeof item === "object"){
+          var lv = item.level === "high" ? "紧急" : item.level === "low" ? "一般" :
+            item.level === "medium" ? "重要" : (item.level || "");
+          return [item.category || item.type || "",
+            item.text || item.title || item.note || "",
+            item.dueDate || item.remindDate || item.date || "", lv,
+            item.status === "done" ? "已处理" : ""].join("|");
+        }
+        return String(item);
+      }).join("\n");
+    } else if(Array.isArray(v)){
       v = v.map(function(item){
         if(item && typeof item === "object")
           return (item.from || item.start || "") + " 至 " + (item.to || item.end || "") +
@@ -4792,6 +5382,18 @@ function urgentList(){
       if(p.remaining > 0.005 && daysBetween(t, p.due) <= 1)
         out.push(c.shop + "物业费还欠 " + money(p.remaining) + "（应收日 " + fmtDate(p.due) + "）");
     });
+    watchItemsOf(c).forEach(function(it){
+      var d = parseDate(it.dueDate);
+      if(it.status === "open" && d && it.level !== "low" && daysBetween(t, d) <= 1)
+        out.push(c.shop + "管理关注（" + it.category + "）：" + it.text +
+          "（提醒日 " + fmtDate(d) + "）");
+    });
+    var endU = parseDate(c.end);
+    if(endU && endU >= t && daysBetween(t, endU) <= 30)
+      out.push(c.shop + "合同" + countdownText(endU) + "到期（" + fmtDate(endU) + "），确认续租或退租");
+    var incU = nextRentIncrease(c);
+    if(incU && daysBetween(t, incU.date) <= 7)
+      out.push(c.shop + "租金" + countdownText(incU.date) + "涨到 " + money(incU.toMonthly) + "/月（" + fmtDate(incU.date) + "起）");
   });
   return out;
 }
@@ -4850,7 +5452,8 @@ $("btnCsv").addEventListener("click", function(){
   if(!contracts.length){ toast("还没有合同可导出"); return; }
   var rows = [["商铺","地址","承租方","电话","合同开始","合同到期","免租期","现在月租金","阶梯租金",
     "收款节奏","付款周期","提前约定","当前欠款合计","欠款租金","欠款物业费","下次应收日","对应租金期间","下次合同应收","下次已收","下次还欠","押金","物业费水电","违约责任和滞纳金",
-    "续租退租","提前解约","装修恢复原状","转租限制","发票税费"]];
+    "续租退租","提前解约","装修恢复原状","转租限制","发票税费",
+    "管理关注待处理","紧急关注","管理关注事项（登记）","下次涨租日","到期倒计时天数"]];
   contracts.forEach(function(c){
     var nxt = nextUnpaid(c);
     var arrCsv = arrearsOf(c);
@@ -4861,7 +5464,11 @@ $("btnCsv").addEventListener("click", function(){
       nxt ? iso(nxt.due) : "", nxt ? iso(nxt.periodStart) + " 至 " + iso(nxt.periodEnd) : "",
       nxt ? nxt.amount : "", nxt ? nxt.received : "", nxt ? nxt.remaining : "",
       c.deposit || "", c.propertyFee || "", c.breach || "",
-      c.renewal || "", c.termination || "", c.decoration || "", c.sublet || "", c.invoice || ""]);
+      c.renewal || "", c.termination || "", c.decoration || "", c.sublet || "", c.invoice || "",
+      watchSummary(c).openCount, watchSummary(c).high,
+      serializeWatchItems(watchItemsOf(c).filter(function(it){ return it.status === "open"; })),
+      nextRentIncrease(c) ? iso(nextRentIncrease(c).date) : "",
+      parseDate(c.end) ? daysBetween(today(), parseDate(c.end)) : ""]);
   });
   var csv = "﻿" + rows.map(function(r){
     return r.map(function(v){ return '"' + String(v).replace(/"/g, '""') + '"'; }).join(",");
@@ -5088,7 +5695,7 @@ function exportExcel(){
 
   var overviewRows = [], stepRows = [], reminderRows = [], reconRows = [], clauseRows = [], keyDateRows = [],
       reportRows = [], utilityRows = [], depositRows = [], mismatchRows = [],
-      arrearsRows = [], receiptRows = [];
+      arrearsRows = [], receiptRows = [], watchRows = [];
 
   contracts.forEach(function(c){
     var nxt = nextUnpaid(c);
@@ -5225,6 +5832,16 @@ function exportExcel(){
         c.tenant, m.rec.payer || "", m.rec.invoiceTitle || "",
         m.p.remaining > 0.005 ? m.p.remaining : (num(m.rec.amount) || m.p.amount || ""),
         "合同/付款/发票不一致"]);
+    });
+    var watchAll = allWatchItems(c);
+    watchAll.open.concat(watchAll.done).forEach(function(it){
+      var wd = parseDate(it.dueDate);
+      watchRows.push([c.shop, c.tenant, it.category, watchLevelText(it.level),
+        (it.title && it.title !== it.category ? it.title + "：" : "") + it.text,
+        wd ? D(iso(wd)) : "", it.dateLabel || (wd ? "提醒日" : ""),
+        wd ? daysBetween(t, wd) : "",
+        it.status === "done" ? "已处理" : "待处理",
+        it.auto ? "自动生成" : "登记"]);
     });
 
     var monthsSet = {};
@@ -5363,6 +5980,12 @@ function exportExcel(){
      headers: ["日期","商铺","类型","事项","金额","距今天数","备注"],
      widths: [12,16,12,44,13,11,30], moneyCols: [4], dateCols: [0], rows: keyDateRows,
      condFormats: [{range: "F3:F" + (keyDateRows.length + 2), formula: 'F3<0', dxf: 0}]},
+    {name: "管理关注事项", title: "管理关注事项（登记＋按合同自动生成，含到期/涨租倒计时，" + dateStr + "）",
+     headers: ["商铺","承租方","类别","等级","事项","提醒/关键日期","日期含义","距今天数","状态","来源"],
+     widths: [16,18,16,10,64,14,16,11,11,11], dateCols: [5], rows: watchRows,
+     condFormats: [
+       {range: "D3:D" + (watchRows.length + 2), formula: 'D3="紧急"', dxf: 0},
+       {range: "H3:H" + (watchRows.length + 2), formula: 'AND(H3<>"",H3<0)', dxf: 0}]},
     {name: "违约责任与注意事项", title: "违约责任与注意事项（" + dateStr + "）",
      headers: ["商铺","条款类别","合同原文要点","触发条件","金额/计算公式","合同条款号/页码","需要提醒的日期"],
      widths: [16,20,52,26,26,18,14], dateCols: [6], rows: clauseRows},
@@ -5472,6 +6095,19 @@ function exportIcs(){
       addEvent(c.id + "-notice", renewalNoticeDeadline(c),
         "续租/退租最晚通知日：" + c.shop,
         "合同 " + fmtDate(parseDate(c.end)) + "到期，" + (c.renewal || "提前书面通知续租或退租"));
+    watchItemsOf(c).forEach(function(it){
+      if(it.status === "open" && it.dueDate)
+        addEvent(c.id + "-watch-" + it.id, parseDate(it.dueDate),
+          "管理关注（" + it.category + "）：" + c.shop,
+          "承租方 " + c.tenant + "。" + it.text + "（等级：" + watchLevelText(it.level) + "）");
+    });
+    rentSegments(c).forEach(function(sg, i, arr){
+      if(i > 0 && Math.abs(sg.monthly - arr[i - 1].monthly) > 0.01)
+        addEvent(c.id + "-increase-" + iso(sg.from), sg.from,
+          "涨租：" + c.shop + " 月租金变为 " + money(sg.monthly),
+          "承租方 " + c.tenant + "，租金由 " + money(arr[i - 1].monthly) + "/月变为 " +
+          money(sg.monthly) + "/月，收款按新阶段金额收，并确认保证金是否补足差额。");
+    });
     var dinfoIcs = depositInfo(c);
     if(dinfoIcs.refundDate && !c.depositRefunded)
       addEvent(c.id + "-deposit-refund", dinfoIcs.refundDate,
