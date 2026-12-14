@@ -705,7 +705,7 @@ form .grid{display:grid;grid-template-columns:1fr 1fr;gap:13px 15px;margin-top:1
 
   <section class="card">
     <h2>备份和导出</h2>
-    <p class="hint">数据只存在这台手机/电脑的浏览器里，不自动同步。手机和公司电脑之间转移：先在这里导出备份文件，传到另一台设备后用「导入备份恢复」。备份不含 PDF 原件，PDF 请自己另存。导出 Excel 可在公司电脑直接打开查看。<b>手机上点导出后会弹出保存窗口：优先点大按钮，在系统菜单里选「存储到文件」或微信；没有大按钮时，点「在新窗口打开」或长按链接保存，别直接关掉窗口。</b>粘贴多家商铺文本导入请用页面上方的「📥 粘贴文本批量导入商铺」，这里的导入只认本页面导出的备份文件。</p>
+    <p class="hint">数据只存在这台手机/电脑的浏览器里，不自动同步。手机和公司电脑之间转移：先在这里导出备份文件，传到另一台设备后用「导入备份恢复」。备份不含 PDF 原件，PDF 请自己另存。导出 Excel 可在公司电脑直接打开查看。<b>iPhone 上点导出后会弹出保存窗口：点大按钮，在系统菜单里先选「存储到文件」存进「文件」App，再从「文件」App 里发微信，不要在菜单里直接选微信（容易显示发送中断）；没有大按钮时点「下载到「文件」」，别直接关掉窗口。</b>粘贴多家商铺文本导入请用页面上方的「📥 粘贴文本批量导入商铺」，这里的导入只认本页面导出的备份文件。</p>
     <div class="toolbar" style="margin:0">
       <button class="btn small" id="btnExcel2" type="button">导出 Excel（领导总览＋附表）</button>
       <button class="btn small" id="btnBackup" type="button">导出备份文件</button>
@@ -732,7 +732,7 @@ form .grid{display:grid;grid-template-columns:1fr 1fr;gap:13px 15px;margin-top:1
       <div class="export-fmeta" id="exportFileMeta"></div>
     </div>
     <p class="export-guide" id="exportGuide"></p>
-    <button class="btn primary export-main" id="exportShare" type="button">📤 保存 / 发送这个文件</button>
+    <button class="btn primary export-main" id="exportShare" type="button">📤 保存到「文件」App（选「存储到文件」）</button>
     <div class="export-alt">
       <a class="btn" id="exportOpen" target="_blank" rel="noopener">在新窗口打开</a>
       <a class="btn" id="exportDownload">直接下载</a>
@@ -6686,9 +6686,10 @@ $("btnNotify").addEventListener("click", function(){
 
 /* ---------- 导出 / 导入 ----------
    手机应用内浏览器常把普通下载吞掉、文件找不到，所以导出不再直接触发下载：
-   先把文件生成好并弹出保存窗口，优先用系统分享（navigator.share 带文件）
-   存到「文件」或发微信；分享不可用/失败时，给出可在新窗口打开、也可长按
-   保存的真实链接。窗口不关，文件链接就一直有效。 */
+   先把文件生成好并弹出保存窗口，优先用系统分享（navigator.share 只带
+   文件本身、不带标题）存到「文件」App，再从「文件」发微信——直接分享
+   到微信容易「发送中断」。分享不可用/失败时，给出可直接下载、也可在
+   新窗口打开的真实链接。窗口不关，文件链接就一直有效。 */
 var exportState = null;
 function exportMime(name, type){
   var mime = String(type || "").split(";")[0].trim();
@@ -6710,8 +6711,25 @@ function setExportStatus(msg, cls){
   el.textContent = msg || "";
   el.className = "export-status" + (cls ? " " + cls : "");
 }
+function isIOSDevice(){
+  var ua = navigator.userAgent || "";
+  return /iPhone|iPad|iPod/i.test(ua) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+}
+function exportShareButtonText(){
+  return isIOSDevice()
+    ? "📤 保存到「文件」App（选「存储到文件」）"
+    : "📤 保存 / 发送这个文件";
+}
+function exportShareGuide(){
+  return isIOSDevice()
+    ? "点下面大按钮，在手机弹出的菜单里选「存储到文件」，再点右上角「存储」，文件就进「文件」App 了。不要在菜单里直接选微信，微信接收网页分享的文件容易显示「发送中断」；存好后打开「文件」App 长按这个文件选「共享」发微信，或在微信聊天里点＋选文件发送。保存好之前不要关掉这个窗口。"
+    : "点下面大按钮，在弹出的菜单里选「存储到文件」存到手机，或选微信发给自己/同事。保存好之前不要关掉这个窗口，关掉后要重新导出。";
+}
 function exportFallbackGuide(){
-  return "这个浏览器不能直接弹出系统分享（应用内浏览器常见）。请点下面「在新窗口打开」，打开后点分享图标选「存储到文件」或微信；也可以长按下面任一链接，选「下载链接」或「存储链接文件」。电脑上点「直接下载」，文件在浏览器下载文件夹里。";
+  return isIOSDevice()
+    ? "这个浏览器不能直接弹出系统保存菜单（应用内浏览器常见）。请点下面「下载到「文件」」，文件会进 Safari 下载列表和「文件」App 的「下载项」；也可以长按下面任一链接，选「下载链接」或「存储链接文件」。存好后再从「文件」App 发微信，不要直接分享到微信。"
+    : "这个浏览器不能直接弹出系统分享（应用内浏览器常见）。请点下面「在新窗口打开」，打开后点分享图标选「存储到文件」或微信；也可以长按下面任一链接，选「下载链接」或「存储链接文件」。电脑上点「直接下载」，文件在浏览器下载文件夹里。";
 }
 function presentExport(blob, name, opts){
   opts = opts || {};
@@ -6720,33 +6738,63 @@ function presentExport(blob, name, opts){
     setTimeout(function(){ URL.revokeObjectURL(oldUrl); }, 60000);
   }
   var mime = exportMime(name, blob.type || opts.type);
-  var file = null;
-  try{ file = new File([blob], name, {type: mime}); }catch(e){ file = null; }
-  var url = URL.createObjectURL(blob);
-  exportState = {
-    file: file, url: url, name: name,
+  var state = {
+    file: null, url: "", name: name,
     copyText: opts.copyText || "",
-    shareCapable: canShareExportFile(file)
+    shareCapable: false, ready: false
   };
+  exportState = state;
   $("exportFileName").textContent = name;
   $("exportFileMeta").textContent = (fmtSize(blob.size) ? fmtSize(blob.size) + " · " : "") +
-    "文件已经生成好，还没存到手机/电脑里，按下面一步保存";
-  $("exportGuide").textContent = exportState.shareCapable
-    ? "点下面大按钮，在手机弹出的菜单里选「存储到文件」存到手机，或选微信发给自己/同事。保存好之前不要关掉这个窗口，关掉后要重新导出。"
-    : exportFallbackGuide();
+    "正在准备文件，马上就能保存…";
+  $("exportGuide").textContent = exportShareGuide();
   var shareBtn = $("exportShare");
-  shareBtn.classList.toggle("hidden", !exportState.shareCapable);
-  shareBtn.disabled = false;
-  shareBtn.textContent = "📤 保存 / 发送（选「存储到文件」或微信）";
+  shareBtn.classList.remove("hidden");
+  shareBtn.disabled = true;
+  shareBtn.textContent = "正在准备文件…";
   var openLink = $("exportOpen"), dlLink = $("exportDownload");
-  openLink.href = url; openLink.removeAttribute("download");
-  dlLink.href = url; dlLink.setAttribute("download", name);
-  $("exportCopy").classList.toggle("hidden", !exportState.copyText);
+  openLink.removeAttribute("href"); openLink.removeAttribute("download");
+  dlLink.removeAttribute("href");
+  dlLink.textContent = isIOSDevice() ? "下载到「文件」" : "直接下载";
+  $("exportCopy").classList.toggle("hidden", !state.copyText);
   $("exportTip").textContent = opts.note || "";
   setExportStatus("");
   $("exportBackdrop").classList.remove("hidden");
   document.body.style.overflow = "hidden";
-  (exportState.shareCapable ? shareBtn : openLink).focus();
+  /* 先把文件字节整理成一整块再交给系统分享：由很多小块拼成的 Blob
+     在 iPhone 上分享给微信/「文件」时容易中断，整块 File 稳定得多。
+     准备好之后点大按钮，分享调用仍在点击动作里同步发出。 */
+  function finish(file, wholeBlob){
+    if(exportState !== state){ return; }
+    state.file = file;
+    state.url = URL.createObjectURL(wholeBlob);
+    state.shareCapable = canShareExportFile(file);
+    state.ready = true;
+    $("exportFileMeta").textContent = (fmtSize(wholeBlob.size) ? fmtSize(wholeBlob.size) + " · " : "") +
+      "文件已经生成好，还没存到手机/电脑里，按下面一步保存";
+    $("exportGuide").textContent = state.shareCapable
+      ? exportShareGuide() : exportFallbackGuide();
+    shareBtn.classList.toggle("hidden", !state.shareCapable);
+    shareBtn.disabled = false;
+    shareBtn.textContent = exportShareButtonText();
+    openLink.href = state.url; openLink.removeAttribute("download");
+    dlLink.href = state.url; dlLink.setAttribute("download", name);
+    (state.shareCapable ? shareBtn : dlLink).focus();
+  }
+  function fallback(){
+    var file = null;
+    try{ file = new File([blob], name, {type: mime, lastModified: Date.now()}); }
+    catch(e){ file = null; }
+    finish(file, blob);
+  }
+  if(blob.arrayBuffer){
+    blob.arrayBuffer().then(function(buf){
+      var file = null;
+      try{ file = new File([buf], name, {type: mime, lastModified: Date.now()}); }
+      catch(e){ file = null; }
+      finish(file, new Blob([buf], {type: mime}));
+    }).catch(fallback);
+  }else fallback();
 }
 function closeExport(){
   $("exportBackdrop").classList.add("hidden");
@@ -6766,39 +6814,52 @@ document.addEventListener("keydown", function(ev){
   if(ev.key === "Escape" && exportState) closeExport();
 });
 $("exportShare").addEventListener("click", function(){
-  if(!exportState || !exportState.file) return;
+  if(!exportState || !exportState.file || !exportState.ready) return;
   var btn = $("exportShare"), name = exportState.name;
   btn.disabled = true;
-  btn.textContent = "正在打开系统分享…";
+  btn.textContent = "正在打开系统保存菜单…";
   var sharePromise;
-  try{ sharePromise = navigator.share({files: [exportState.file], title: name}); }
+  /* 只传文件本身，不带标题/文字：带标题时微信等接收方容易把文件
+     当文字分享处理，出现「发送中断」，「存储到文件」也可能失败。 */
+  try{ sharePromise = navigator.share({files: [exportState.file]}); }
   catch(e){ sharePromise = Promise.reject(e); }
   sharePromise.then(function(){
-    setExportStatus("已完成分享/保存。若选了「存储到文件」，在「文件」App 里找「" + name +
-      "」；若发了微信，在微信对话里就能打开。需要再存一份就再点大按钮，好了点右上角 ✕ 关闭。", "ok");
-    toast("文件已分享/保存：" + name);
+    setExportStatus(isIOSDevice()
+      ? "保存菜单已完成。若选了「存储到文件」，打开「文件」App 就能看到「" + name +
+        "」，再长按它选「共享」发微信。若刚才直接选了微信且显示「发送中断」，再点大按钮改选「存储到文件」。好了点右上角 ✕ 关闭。"
+      : "已完成分享/保存。若选了「存储到文件」，在「文件」App 里找「" + name +
+        "」；若发了微信，在微信对话里就能打开。需要再存一份就再点大按钮，好了点右上角 ✕ 关闭。", "ok");
+    toast("文件已保存/分享：" + name);
   }).catch(function(err){
     if(err && err.name === "AbortError"){
-      setExportStatus("你取消了分享，文件还在这里。想存到手机就再点大按钮，选「存储到文件」或微信；也可以用下面链接在新窗口打开，或长按链接保存。");
+      setExportStatus(isIOSDevice()
+        ? "你取消了保存，文件还在这里。再点大按钮，选「存储到文件」→「存储」就能存进「文件」App；不要直接选微信。"
+        : "你取消了分享，文件还在这里。想存到手机就再点大按钮，选「存储到文件」或微信；也可以用下面链接在新窗口打开，或长按链接保存。");
     }else{
       if(exportState) exportState.shareCapable = false;
       btn.classList.add("hidden");
       $("exportGuide").textContent = exportFallbackGuide();
-      setExportStatus("系统分享没能打开，已改用下面的链接保存，别直接关掉这个窗口。", "err");
-      $("exportOpen").focus();
+      setExportStatus("系统保存菜单没能打开，已改用下面的链接保存，别直接关掉这个窗口。", "err");
+      $("exportDownload").focus();
     }
   }).then(function(){
     btn.disabled = false;
-    btn.textContent = "📤 保存 / 发送（选「存储到文件」或微信）";
+    btn.textContent = exportShareButtonText();
   });
 });
-$("exportOpen").addEventListener("click", function(){
-  setExportStatus("已在新窗口打开。打开后点分享图标选「存储到文件」或微信；若新窗口是空白或没提示保存，回到这里长按链接选「下载链接/存储链接文件」。");
+$("exportOpen").addEventListener("click", function(ev){
+  if(!exportState || !exportState.ready){ ev.preventDefault(); return; }
+  setExportStatus(isIOSDevice()
+    ? "已在新窗口打开。打开后点分享图标选「存储到文件」；若新窗口是空白或没提示保存，回到这里点「下载到「文件」」，或长按链接选「下载链接/存储链接文件」。"
+    : "已在新窗口打开。打开后点分享图标选「存储到文件」或微信；若新窗口是空白或没提示保存，回到这里长按链接选「下载链接/存储链接文件」。");
 });
-$("exportDownload").addEventListener("click", function(){
-  if(!exportState) return;
-  setExportStatus("已开始下载，文件名「" + exportState.name +
-    "」。电脑上在浏览器下载文件夹里找；手机上若没提示保存，长按这个链接选「下载链接/存储链接文件」，或点上面大按钮分享保存。");
+$("exportDownload").addEventListener("click", function(ev){
+  if(!exportState || !exportState.ready){ ev.preventDefault(); return; }
+  setExportStatus(isIOSDevice()
+    ? "已开始下载，文件名「" + exportState.name +
+      "」。在 Safari 地址栏旁的下载箭头里看进度，下载完在「文件」App 的「下载项」里找，再从那里发微信。若没反应，回到上面点大按钮选「存储到文件」。"
+    : "已开始下载，文件名「" + exportState.name +
+      "」。电脑上在浏览器下载文件夹里找；手机上若没提示保存，长按这个链接选「下载链接/存储链接文件」，或点上面大按钮分享保存。");
 });
 $("exportCopy").addEventListener("click", function(){
   if(!exportState || !exportState.copyText) return;
@@ -6891,29 +6952,52 @@ function crc32(bytes){
     crc = CRC_TABLE[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
   return (crc ^ 0xFFFFFFFF) >>> 0;
 }
-function zipStore(files){
-  var encoder = new TextEncoder();
-  var chunks = [], central = [], offset = 0;
-  function u16(v){ return [v & 255, (v >>> 8) & 255]; }
-  function u32(v){ return [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255]; }
-  files.forEach(function(f){
-    var nameBytes = encoder.encode(f.name);
-    var data = typeof f.data === "string" ? encoder.encode(f.data) : f.data;
-    var crc = crc32(data);
-    var local = [].concat(u32(0x04034b50), u16(20), u16(0x0800), u16(0), u16(0), u16(0x21),
-      u32(crc), u32(data.length), u32(data.length), u16(nameBytes.length), u16(0));
-    chunks.push(new Uint8Array(local), nameBytes, data);
-    var cen = [].concat(u32(0x02014b50), u16(20), u16(20), u16(0x0800), u16(0), u16(0), u16(0x21),
-      u32(crc), u32(data.length), u32(data.length), u16(nameBytes.length),
-      u16(0), u16(0), u16(0), u16(0), u32(0), u32(offset));
-    central.push(new Uint8Array(cen), nameBytes);
-    offset += local.length + nameBytes.length + data.length;
+function deflateRawBytes(bytes){
+  if(!window.CompressionStream) return Promise.reject(new Error("no cs"));
+  var cs = new CompressionStream("deflate-raw");
+  var stream = new Blob([bytes]).stream().pipeThrough(cs);
+  return new Response(stream).arrayBuffer().then(function(buf){
+    return new Uint8Array(buf);
   });
-  var centralSize = central.reduce(function(a, c){ return a + c.length; }, 0);
-  var end = new Uint8Array([].concat(u32(0x06054b50), u16(0), u16(0),
-    u16(files.length), u16(files.length), u32(centralSize), u32(offset), u16(0)));
-  return new Blob(chunks.concat(central, [end]),
-    {type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+}
+/* xlsx 本质是 zip：以前不压缩，七家数据导出来有 460KB，iPhone 分享到
+   微信/「文件」时容易中断。现在逐个文件 deflate 压缩（和 Excel/WPS
+   生成的一样），体积通常降到几十 KB；浏览器不支持压缩时自动退回
+   不压缩存法，文件照样能打开。 */
+function zipPack(files){
+  var encoder = new TextEncoder();
+  var jobs = files.map(function(f){
+    var data = typeof f.data === "string" ? encoder.encode(f.data) : f.data;
+    return deflateRawBytes(data).then(function(packed){
+      return packed.length < data.length
+        ? {name: f.name, data: data, packed: packed, method: 8}
+        : {name: f.name, data: data, packed: data, method: 0};
+    }).catch(function(){
+      return {name: f.name, data: data, packed: data, method: 0};
+    });
+  });
+  return Promise.all(jobs).then(function(entries){
+    var chunks = [], central = [], offset = 0;
+    function u16(v){ return [v & 255, (v >>> 8) & 255]; }
+    function u32(v){ return [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255]; }
+    entries.forEach(function(f){
+      var nameBytes = encoder.encode(f.name);
+      var crc = crc32(f.data);
+      var local = [].concat(u32(0x04034b50), u16(20), u16(0x0800), u16(f.method), u16(0), u16(0x21),
+        u32(crc), u32(f.packed.length), u32(f.data.length), u16(nameBytes.length), u16(0));
+      chunks.push(new Uint8Array(local), nameBytes, f.packed);
+      var cen = [].concat(u32(0x02014b50), u16(20), u16(20), u16(0x0800), u16(f.method), u16(0), u16(0x21),
+        u32(crc), u32(f.packed.length), u32(f.data.length), u16(nameBytes.length),
+        u16(0), u16(0), u16(0), u16(0), u32(0), u32(offset));
+      central.push(new Uint8Array(cen), nameBytes);
+      offset += local.length + nameBytes.length + f.packed.length;
+    });
+    var centralSize = central.reduce(function(a, c){ return a + c.length; }, 0);
+    var end = new Uint8Array([].concat(u32(0x06054b50), u16(0), u16(0),
+      u16(entries.length), u16(entries.length), u32(centralSize), u32(offset), u16(0)));
+    return new Blob(chunks.concat(central, [end]),
+      {type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+  });
 }
 function xmlEsc(v){
   /* 先去掉 XML 1.0 不允许的控制字符和孤立代理字符，否则 Excel/WPS 直接报文件损坏 */
@@ -7352,12 +7436,22 @@ function buildXlsx(sheets){
   sheets.forEach(function(sh, i){
     files.push({name: "xl/worksheets/sheet" + (i + 1) + ".xml", data: sheetXml(sh)});
   });
-  return zipStore(files);
+  return zipPack(files);
 }
 function F(formula, value){ return {f: formula, v: value}; }
 function D(isoDate){ return isoDate ? {date: isoDate} : ""; }
+var excelGenerating = false;
 function exportExcel(){
   if(!contracts.length){ toast("还没有合同，先添加一家再导出"); return;}
+  if(excelGenerating) return;
+  excelGenerating = true;
+  var excelBtns = [$("btnExcel"), $("btnExcel2")];
+  excelBtns.forEach(function(b){ if(b){ b.disabled = true; b.textContent = "正在生成 Excel…"; } });
+  function restoreExcelBtns(){
+    excelGenerating = false;
+    if(excelBtns[0]){ excelBtns[0].disabled = false; excelBtns[0].textContent = "导出 Excel"; }
+    if(excelBtns[1]){ excelBtns[1].disabled = false; excelBtns[1].textContent = "导出 Excel（领导总览＋附表）"; }
+  }
   var t = today();
   var dateStr = fmtDate(t);
   var monthKey = t.getFullYear() + "-" + pad2(t.getMonth() + 1);
@@ -7929,11 +8023,16 @@ function exportExcel(){
       colStyles: ["shop", "center", "center", "textMid", "textMid", "textMid", "money", "center"],
       rows: mismatchRows, tabColor: "AC4632", zoom: 100});
 
-  var blob = buildXlsx(sheets);
-  presentExport(blob, "商铺合同管理-" + iso(today()) + ".xlsx", {
+  buildXlsx(sheets).then(function(blob){
+    presentExport(blob, "商铺合同管理-" + iso(today()) + ".xlsx", {
       note: "第一张是领导总览（一页看清），后面是欠款明细、每月每季度、管理关注等附表。" +
-      "存到「文件」后用 WPS/Excel 打开，或发微信到公司电脑打开。"
+      (isIOSDevice()
+        ? "先存到「文件」App，再从「文件」里发微信到公司电脑打开，不要直接分享到微信。"
+        : "存到「文件」后用 WPS/Excel 打开，或发微信到公司电脑打开。")
     });
+  }).catch(function(){
+    toast("Excel 生成失败，请再点一次导出");
+  }).then(restoreExcelBtns, restoreExcelBtns);
 }
 $("btnExcel").addEventListener("click", exportExcel);
 $("btnExcel2").addEventListener("click", exportExcel);
