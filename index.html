@@ -643,10 +643,12 @@ footer{margin-top:36px;letter-spacing:.14em;font-size:12px}
 .q-dialog iframe{border:0;display:block;width:100%;flex:1;min-height:0;background:#f8f5f7}
 @media(max-width:640px){.q-dialog{width:100vw;height:100dvh;border-radius:0;margin:0}.q-dialog-top{padding:8px 10px;padding-top:max(8px,env(safe-area-inset-top))}.q-dialog-top strong{font-size:14px}.q-dialog-actions button,.q-dialog-actions a{padding:7px 9px;font-size:12px}.q-dialog-actions{gap:5px}}
 @media print{.q-dialog{display:none!important}}
+ .q-main-nav{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px;margin:0 0 12px;padding:8px;background:#fff;border:1px solid #e4d5df;border-radius:15px}.q-main-nav a{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px;text-decoration:none;font-weight:700;color:#641b49;padding:10px 3px;border-radius:10px;white-space:nowrap}.q-main-nav a:hover,.q-main-nav a.current{background:#f8eaf2;color:#a51b65}.q-main-nav span{font-size:20px;line-height:1.1}@media(max-width:640px){.q-main-nav{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:5px}.q-main-nav a{font-size:12px;padding:8px 2px}.q-main-nav span{font-size:17px}}@media print{.q-main-nav{display:none}}
 </style>
 </head>
 <body>
 <div class="wrap">
+  <nav class="q-main-nav" aria-label="经营管理导航"><a href="manage/#home"><span aria-hidden="true">▦</span>总览</a><a href="manage/#clients"><span aria-hidden="true">♙</span>客户</a><a href="manage/#projects"><span aria-hidden="true">▤</span>项目</a><a href="manage/#quotes"><span aria-hidden="true">▧</span>报价</a><a href="manage/#materials"><span aria-hidden="true">◇</span>材料</a><a href="manage/#suppliers"><span aria-hidden="true">▣</span>供应商</a><a href="manage/#finance" class="current"><span aria-hidden="true">¥</span>财务</a><a href="manage/#backup"><span aria-hidden="true">⚙</span>我的</a></nav>
 
   <!-- 本月总览 -->
   <section class="band" aria-label="账目总览">
@@ -3544,6 +3546,7 @@ footer{margin-top:36px;letter-spacing:.14em;font-size:12px}
   var now=new Date(); viewYear=now.getFullYear(); viewMonth=now.getMonth(); viewDay=now.getDate();
   restoreLocalLedger();
   setType("in"); resetForm(); $("todoDate").value=todayStr(); render();
+  if(location.hash.indexOf("#client=")===0){try{var requestedClient=decodeURIComponent(location.hash.slice(8));if(clientById(requestedClient))selectClient(requestedClient,true);}catch(err){}}
   var installPrompt=null;
   window.addEventListener("beforeinstallprompt",function(ev){ev.preventDefault();installPrompt=ev;});
   $("installApp").addEventListener("click",function(){
