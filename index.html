@@ -808,15 +808,16 @@ footer{margin-top:36px;letter-spacing:.14em;font-size:12px}
     <div id="dailyBody"></div>
   </section>
 
-  <!-- 大客户模块 -->
-  <section class="card clients-card" id="clientsCard" aria-label="大客户模块">
+  <!-- 客户管理 -->
+  <section class="card clients-card" id="clientsCard" aria-label="客户管理">
     <div class="clients-head">
       <div>
-        <h2>大客户模块</h2>
+        <h2>客户管理</h2>
         <p class="hint" style="margin-bottom:0">每家客户单独一个模块，卡片上每日和本月的消费、成本、利润、未开票都能一眼看到。点进一家客户，就能看他每天的明细、还没开发票的每一笔，还能生成每月对账单，复制发给客户核对。</p>
       </div>
       <form class="create-client" id="createClientForm">
         <input id="newClientName" type="text" placeholder="新客户名称，比如：客户A" maxlength="30" aria-label="新客户名称">
+        <select id="newClientType" aria-label="新客户类型" style="border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--surface);font:inherit"><option value="ordinary">普通客户</option><option value="major">大客户</option></select>
         <button type="submit" class="btn btn-primary">＋ 新建客户</button>
       </form>
     </div>
@@ -825,7 +826,7 @@ footer{margin-top:36px;letter-spacing:.14em;font-size:12px}
       <button type="button" data-goto="pendingBox">待收款提醒</button>
       <button type="button" data-goto="trendCard">走势</button>
       <button type="button" data-goto="dailyCard">每日汇总</button>
-      <button type="button" data-goto="clientsCard">大客户模块</button>
+      <button type="button" data-goto="clientsCard">客户管理</button>
       <button type="button" data-goto="overviewCard">客户总览</button>
       <button type="button" data-goto="boardCard">项目看板</button>
       <button type="button" data-goto="importCard">传图识别</button>
@@ -835,6 +836,7 @@ footer{margin-top:36px;letter-spacing:.14em;font-size:12px}
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
       <input id="clientSearch" type="search" placeholder="搜索客户名称，快速找到某一家…" aria-label="搜索客户">
     </div>
+    <div class="quick-nav" id="clientTypeTabs" aria-label="客户分类" style="margin:10px 0"><button type="button" data-client-type="all" aria-pressed="true">全部客户</button><button type="button" data-client-type="major" aria-pressed="false">大客户</button><button type="button" data-client-type="ordinary" aria-pressed="false">普通客户</button></div>
     <div id="clientGrid"></div>
     <div id="clientDetail"></div>
   </section>
@@ -943,7 +945,7 @@ footer{margin-top:36px;letter-spacing:.14em;font-size:12px}
     <!-- 明细 -->
     <section class="card list-card" id="listCard" aria-label="账目明细">
       <h2>账目明细</h2>
-      <p class="hint" id="listHint">全部客户的账目，按日期排列。点上方大客户模块，可以只看某一家客户每天的明细。</p>
+      <p class="hint" id="listHint">全部客户的账目，按日期排列。点上方客户管理，可以只看某一家客户每天的明细。</p>
       <div class="toolbar">
         <div class="search">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
@@ -1000,7 +1002,9 @@ footer{margin-top:36px;letter-spacing:.14em;font-size:12px}
   var clients = [];           // {id, name, created}
   var selectedClientId = null; // null = 未选中某家客户
   var formInvoice = "not";     // issued | not | na （仅收入）
-  var confirmDeleteClient = false, lastDetailId = "__none__", clientQuery = "";
+  var confirmDeleteClient = false, lastDetailId = "__none__", clientQuery = "", clientTypeFilter = "all";
+  function clientType(c){return c.clientType==="ordinary"?"ordinary":"major";}
+  function clientTypeLabel(c){return clientType(c)==="major"?"大客户":"普通客户";}
   var STAGES=["洽谈中","已签约","制作中","投放中","待回款","已完成"];
   var todos=[]; // {id,title,date,clientId,done,created}
   var viewYear, viewMonth, viewDay; // viewMonth 0-11
@@ -1365,8 +1369,8 @@ footer{margin-top:36px;letter-spacing:.14em;font-size:12px}
     $("listHint").textContent = (sel
       ? "正在看「"+sel.name+"」"+(dayMode?periodDesc()+"这一天":"每天")+"的明细：他花的钱和你为他付出的成本都在这里。"
       : (dayMode
-        ? periodDesc()+"全部客户的账目。点上方大客户模块，可以只看某一家客户这一天的明细；想看整月，点上方「每月」。"
-        : "全部客户的账目，按日期排列。点上方大客户模块，可以只看某一家客户每天的明细；想只看某一天，点上方「每日」。"))
+        ? periodDesc()+"全部客户的账目。点上方客户管理，可以只看某一家客户这一天的明细；想看整月，点上方「每月」。"
+        : "全部客户的账目，按日期排列。点上方客户管理，可以只看某一家客户每天的明细；想只看某一天，点上方「每日」。"))
       +"记错了就点那一笔右边的「修改」，记重复了点「删除」。";
     var balEl=$("statBalance"); balEl.textContent=fmt(bal);
     balEl.classList.toggle("neg",bal<0);
@@ -1725,21 +1729,23 @@ footer{margin-top:36px;letter-spacing:.14em;font-size:12px}
     var grid=$("clientGrid");
     var q=clientQuery.trim().toLowerCase();
     var shown=clients.filter(function(c){return !q||(c.name+" "+(c.contact||"")+" "+(c.note||"")+" "+(c.stage||"")).toLowerCase().indexOf(q)>-1;});
+    shown=shown.filter(function(c){return clientTypeFilter==="all"||clientType(c)===clientTypeFilter;});
+    Array.prototype.forEach.call($("clientTypeTabs").querySelectorAll("[data-client-type]"),function(b){var active=b.dataset.clientType===clientTypeFilter;b.setAttribute("aria-pressed",String(active));b.style.background=active?"#a51b65":"";b.style.color=active?"white":"";});
     var altScope = viewMode==="day" ? "month" : "today";
     var altLabel = viewMode==="day" ? "本月" : "今日";
     var html=shown.length?'<div class="client-grid">':"";
     shown.forEach(function(c){
       var i=clients.indexOf(c);
-      html+=clientCardHtml(c.id,c.name,(c.stage||"洽谈中")+(c.contact?" · "+c.contact:""),AVATAR_COLORS[i%AVATAR_COLORS.length],
+      html+=clientCardHtml(c.id,c.name,clientTypeLabel(c)+" · "+(c.stage||"洽谈中")+(c.contact?" · "+c.contact:""),AVATAR_COLORS[i%AVATAR_COLORS.length],
         c.name.slice(0,1),clientMonthStats(c.id),selectedClientId===c.id,
         clientMonthStats(c.id,altScope),altLabel);
     });
     if(shown.length) html+='</div>';
-    if(q&&shown.length===0){
-      html+='<div class="no-clients">没有找到名字里带「'+esc(clientQuery.trim())+'」的客户，换个关键词试试。</div>';
+    if(clients.length&&shown.length===0){
+      html+='<div class="no-clients">暂无符合分类或搜索条件的客户。</div>';
     }
     if(clients.length===0){
-      html+='<div class="no-clients">还没有大客户模块。在上方输入客户名称（比如客户A、客户B），点「新建客户」，<br>之后每家客户的消费、成本和发票情况都会单独汇总。</div>';
+      html+='<div class="no-clients">还没有客户管理。在上方输入客户名称（比如客户A、客户B），点「新建客户」，<br>之后每家客户的消费、成本和发票情况都会单独汇总。</div>';
     }
     grid.innerHTML=html;
     Array.prototype.forEach.call(grid.querySelectorAll("[data-client]"),function(b){
@@ -1826,6 +1832,7 @@ footer{margin-top:36px;letter-spacing:.14em;font-size:12px}
       (statementClientId===c.id ? statementHtml(c) : "")+
       '<div class="client-info-form">'+
       '<div><label for="renameClient">客户名称</label><input id="renameClient" type="text" maxlength="30" value="'+esc(keepName)+'"></div>'+
+      '<div><label for="clientTypeEdit">客户类型</label><select id="clientTypeEdit"><option value="major"'+(clientType(c)==="major"?" selected":"")+'>大客户</option><option value="ordinary"'+(clientType(c)==="ordinary"?" selected":"")+'>普通客户</option></select></div>'+
       '<div><label for="clientStage">项目阶段</label><select id="clientStage">'+
         STAGES.map(function(st){return '<option'+(st===(c.stage||"洽谈中")?" selected":"")+'>'+st+'</option>';}).join("")+
       '</select></div>'+
@@ -1888,6 +1895,7 @@ footer{margin-top:36px;letter-spacing:.14em;font-size:12px}
       if(dup){ toast("已经有叫这个名字的客户了"); return; }
       c.name=name;
       c.stage=$("clientStage").value;
+      c.clientType=$("clientTypeEdit").value;
       c.contact=$("clientContact").value.trim();
       c.note=$("clientNote").value.trim();
       lastDetailId="__none__"; render(); toast("客户信息已保存");
@@ -1907,7 +1915,8 @@ footer{margin-top:36px;letter-spacing:.14em;font-size:12px}
     if(!name){ toast("先输入客户名称，比如客户A"); $("newClientName").focus(); return; }
     var dup=clients.some(function(x){return x.name.toLowerCase()===name.toLowerCase();});
     if(dup){ toast("已经有叫这个名字的客户了"); return; }
-    var c={id:uid(),name:name,contact:"",note:"",stage:"洽谈中",created:Date.now()};
+    var c={id:uid(),name:name,contact:"",note:"",stage:"洽谈中",clientType:$("newClientType").value,created:Date.now()};
+    clientTypeFilter="all";
     clients.push(c); $("newClientName").value="";
     selectClient(c.id,true);
     toast("已新建客户「"+name+"」");
@@ -1967,6 +1976,7 @@ footer{margin-top:36px;letter-spacing:.14em;font-size:12px}
       b.addEventListener("click",function(){ selectClient(b.getAttribute("data-ov-client"),true); });
     });
   }
+  $("clientTypeTabs").addEventListener("click",function(e){var b=e.target.closest("[data-client-type]");if(!b)return;clientTypeFilter=b.dataset.clientType;renderClients();});
   $("clientSearch").addEventListener("input",function(){
     clientQuery=this.value; renderClients(); renderOverview();
   });
@@ -2663,7 +2673,7 @@ footer{margin-top:36px;letter-spacing:.14em;font-size:12px}
       var nc={id:rawId||uid(),name:name,created:+c.created||Date.now(),
         contact:String(pickField(c,["contact","联系方式","电话"])||"").slice(0,60),
         note:String(pickField(c,["note","备注"])||"").slice(0,120),
-        stage:STAGES.indexOf(c.stage)>-1?c.stage:"洽谈中"};
+        stage:STAGES.indexOf(c.stage)>-1?c.stage:"洽谈中",clientType:clientType(c)};
       clients.push(nc); addedC++;
       if(rawId) idMap[rawId]=nc.id;
     });
@@ -2676,7 +2686,7 @@ footer{margin-top:36px;letter-spacing:.14em;font-size:12px}
       var found=null;
       clients.forEach(function(x){ if(x.name.toLowerCase()===cname.toLowerCase()) found=x; });
       if(found) return found.id;
-      var nc={id:uid(),name:cname,contact:"",note:"",stage:"洽谈中",created:Date.now()};
+      var nc={id:uid(),name:cname,contact:"",note:"",stage:"洽谈中",clientType:"ordinary",created:Date.now()};
       clients.push(nc); addedC++;
       return nc.id;
     }
@@ -3275,7 +3285,7 @@ footer{margin-top:36px;letter-spacing:.14em;font-size:12px}
       var c=null;
       clients.forEach(function(x){ if(x.name.toLowerCase()===name.toLowerCase()) c=x; });
       if(!c){
-        c={id:uid(),name:name,contact:"",note:"",stage:"洽谈中",created:Date.now()};
+        c={id:uid(),name:name,contact:"",note:"",stage:"洽谈中",clientType:"ordinary",created:Date.now()};
         clients.push(c); newClients++;
       }
       if((+r.inc||0)>0){
@@ -3301,7 +3311,7 @@ footer{margin-top:36px;letter-spacing:.14em;font-size:12px}
     $("importResult").innerHTML=""; $("ocrTextWrap").hidden=true;
     $("importPreviewImg").hidden=true;
     setOcrStatus("导入完成："+valid.length+" 家客户"+(newClients?"（新建 "+newClients+" 家）":"")+
-      "，共入账 "+entryN+" 笔，记在 "+periodDesc()+"。下面大客户模块和客户总览已经更新，记错了在账目明细里点「修改」就能改。");
+      "，共入账 "+entryN+" 笔，记在 "+periodDesc()+"。下面客户管理和客户总览已经更新，记错了在账目明细里点「修改」就能改。");
     render(); closeImport();
     toast("已导入 "+valid.length+" 家客户、"+entryN+" 笔账");
     $("clientsCard").scrollIntoView({behavior:"smooth",block:"start"});
