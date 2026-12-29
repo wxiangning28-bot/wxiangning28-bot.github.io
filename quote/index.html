@@ -77,11 +77,12 @@ const example=()=>{
 };
 const empty=()=>({example:false,project:{name:'',client:'',company:'仟禧广告',date:today(),validity:'',contact:'',note:''},active:0,plans:[{name:'方案 A',items:blankItems(),margin:25,tax:0}]});
 const H=window.QuoteHistory; const embedded=window.parent!==window;
+let quoteSeen=null,quoteBlocked=false,quoteWarning='';try{quoteSeen=localStorage.getItem(H.KEY);if(quoteSeen!==null&&!H.validate(JSON.parse(quoteSeen))){quoteBlocked=true;quoteWarning='旧报价数据异常，自动保存已暂停，请先备份';}}catch{quoteBlocked=true;quoteWarning='无法读取旧报价数据，自动保存已暂停'}
 let archive=H.load(localStorage,example);
 let state=H.open(archive,archive.current);
 let timer;
 function toast(t){$('toast').textContent=t;$('toast').style.display='block';clearTimeout(timer);timer=setTimeout(()=>$('toast').style.display='none',2400)}
-function save(){H.set(archive,state);try{H.persist(localStorage,archive);$('saved').textContent='已保存至本机'}catch{$('saved').textContent='本机保存失败，请备份'}renderHistory();}
+function save(){H.set(archive,state);try{if(quoteBlocked)throw Error(quoteWarning);if(localStorage.getItem(H.KEY)!==quoteSeen){quoteBlocked=true;quoteWarning='其他窗口已更新报价，自动保存已暂停；请导出本页备份后重新打开';throw Error(quoteWarning)}const next=JSON.stringify(archive);if(next!==quoteSeen){localStorage.setItem(H.KEY,next);quoteSeen=next}$('saved').textContent='已保存至本机';return true}catch{$('saved').textContent=quoteWarning||'本机保存失败，请备份';$('saved').style.color='#b12643';return false}finally{renderHistory()}}
 const plan=()=>state.plans[state.active];
 function savedClients(){try{const l=JSON.parse(localStorage.getItem('qianxi-ledger-local-v1'));return Array.isArray(l?.clients)?l.clients.filter(c=>c&&typeof c.id==='string'&&typeof c.name==='string'):[]}catch{return []}}
 function matchedClient(name){const a=savedClients().filter(c=>c.name.trim().toLowerCase()===String(name||'').trim().toLowerCase());return a.length===1?a[0]:null}
@@ -134,7 +135,7 @@ $('copyPlan').onclick=copyPlan;$('copyPlan2').onclick=copyPlan;
 $('deletePlan').onclick=()=>{if(state.plans.length>1&&confirm('确定删除当前报价方案？')){state.plans.splice(state.active,1);switchPlan(Math.max(0,state.active-1))}};
 document.querySelectorAll('[data-margin]').forEach(b=>b.onclick=()=>{plan().margin=Number(b.dataset.margin);$('margin').value=plan().margin;refresh()});
 function chooseProject(id){const s=H.open(archive,id);if(!s)return;state=s;syncAll();$('project').scrollIntoView({behavior:'smooth'});document.querySelectorAll('.nav a').forEach(a=>a.classList.toggle('active',a.getAttribute('href')==='#project'))}
-function newProject(){save();const s=empty();if(!state.example){s.project.company=state.project.company;s.project.contact=state.project.contact}const id=H.insert(archive,s);chooseProject(id);toast('已新建项目，原项目已保留')}
+function newProject(){if(!save()){toast('保存已暂停，请先导出备份并重新打开');return}const s=empty();if(!state.example){s.project.company=state.project.company;s.project.contact=state.project.contact}const id=H.insert(archive,s);chooseProject(id);toast('已新建项目，原项目已保留')}
 function renderHistory(){
  const query=$('historySearch').value,filter=$('historyFilter').value;
  const records=archive.records.slice().sort((a,b)=>b.updated.localeCompare(a.updated)).filter(r=>H.matches(r,query)&&(filter==='all'||(filter==='example')===r.state.example));
@@ -152,20 +153,20 @@ $('historyFilter').addEventListener('change',renderHistory);
 $('historyNew').onclick=newProject;
 $('historyList').onclick=e=>{
  const b=e.target.closest('button');if(!b)return;
- if(b.dataset.historyOpen){save();chooseProject(b.dataset.historyOpen)}
- if(b.dataset.historyCopy){save();const id=H.duplicate(archive,b.dataset.historyCopy,today());if(id){chooseProject(id);toast('已复制完整项目及报价方案')}}
- if(b.dataset.historyDelete){const id=b.dataset.historyDelete,r=archive.records.find(x=>x.id===id);if(!r||!confirm('确定删除项目「'+(r.state.project.name||'未命名项目')+'」及全部方案？此操作不可撤销。'))return;const wasCurrent=id===archive.current;if(H.remove(archive,id)){if(wasCurrent)chooseProject(archive.current);else save();toast('项目已删除')}}
+ if(b.dataset.historyOpen){if(!save()){toast('保存已暂停，请先导出备份并重新打开');return}chooseProject(b.dataset.historyOpen)}
+ if(b.dataset.historyCopy){if(!save()){toast('保存已暂停，请先导出备份并重新打开');return}const id=H.duplicate(archive,b.dataset.historyCopy,today());if(id){chooseProject(id);toast('已复制完整项目及报价方案')}}
+ if(b.dataset.historyDelete){if(!save()){toast('保存已暂停，请先导出备份并重新打开');return}const id=b.dataset.historyDelete,r=archive.records.find(x=>x.id===id);if(!r||!confirm('确定删除项目「'+(r.state.project.name||'未命名项目')+'」及全部方案？此操作不可撤销。'))return;const wasCurrent=id===archive.current;if(H.remove(archive,id)){if(wasCurrent)chooseProject(archive.current);else save();toast('项目已删除')}}
 };
 $('backupExport').onclick=()=>{save();const blob=new Blob([JSON.stringify(archive,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='广告报价内部备份-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);toast('内部备份已生成，请妥善保管')};
 $('backupImport').onclick=()=>$('backupFile').click();
-$('backupFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{if(f.size>20*1024*1024)throw Error('备份文件超过 20 MB');const data=JSON.parse(await f.text());if(!H.validate(data))throw Error('备份数据格式不正确');if(!confirm('将新增 '+data.records.length+' 个项目，现有记录不会被覆盖。是否继续？'))return;save();const n=H.importArchive(archive,data);save();toast('已恢复 '+n+' 个项目')}catch(err){toast('无法恢复：'+err.message)}};
+$('backupFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{if(f.size>20*1024*1024)throw Error('备份文件超过 20 MB');const data=JSON.parse(await f.text());if(!H.validate(data))throw Error('备份数据格式不正确');if(!confirm('将新增 '+data.records.length+' 个项目，现有记录不会被覆盖。是否继续？'))return;if(!save())throw Error('自动保存已暂停，请先导出备份并重新打开');const n=H.importArchive(archive,data);if(save())toast('已恢复 '+n+' 个项目');else throw Error('恢复仅在本页暂存，请先导出备份')}catch(err){toast('无法恢复：'+err.message)}};
 
 $('newProject').onclick=newProject;$('clearExample').onclick=newProject;
 $('loadExample').onclick=()=>{save();const id=H.insert(archive,example());chooseProject(id);toast('已新建示例，原项目已保留')};
 $('goExport').onclick=()=>$('export').scrollIntoView({behavior:'smooth'});
 $('printQuote').onclick=()=>{const r=C.calculate(plan());if(!r.valid)return;$('printArea').innerHTML=doc(plan(),r);window.print()};
 function download(content,type,ext){const a=document.createElement('a');const url=URL.createObjectURL(new Blob([content],{type}));a.href=url;a.download=(state.project.name||'项目')+'-'+(plan().name||'方案')+'-客户报价单.'+ext;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);toast('已生成客户报价单')}
-function csv(v){let s=String(v??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}
+function csv(v){let s=String(v??'');if(/^[\s]*[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}
 $('downloadCsv').onclick=()=>{const p=state.project,s=plan(),r=C.calculate(s);if(!r.valid)return;const rows=[[state.example?'客户报价单（示例）':'客户报价单'],['项目',p.name],['客户',p.client],['报价单位',p.company],['报价日期',p.date],['方案',s.name],['类别','项目 / 规格','数量','单位','不含税小计(元)'],...s.items.map((v,i)=>[v.category,v.desc||v.category,v.qty,v.unit,r.sellLines[i].toFixed(2)]),['不含税合计',r.net.toFixed(2)],['税率',s.tax+'%'],['税额',r.taxAmount.toFixed(2)],['含税报价总计',r.total.toFixed(2)],['有效期 / 交付说明',p.validity],['联系方式',p.contact],['备注',p.note]];download('\ufeff'+rows.map(a=>a.map(csv).join(',')).join('\r\n'),'text/csv;charset=utf-8','csv')};
 $('downloadHtml').onclick=()=>{const r=C.calculate(plan());if(!r.valid)return;download('<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>客户报价单</title><style>body{font:16px/1.6 system-ui,sans-serif;color:#173f3b;max-width:850px;margin:25px auto;padding:16px}.doc-meta{display:flex;flex-wrap:wrap;gap:12px}table{border-collapse:collapse;width:100%;margin:20px 0;font-size:14px}th,td{text-align:left;padding:8px 4px;border-bottom:1px solid #cddad5;overflow-wrap:anywhere}th{background:#f1f6f3}td:last-child,th:last-child{text-align:right}.doc-totals{margin-left:auto;max-width:350px}.doc-totals div{display:flex;justify-content:space-between;padding:5px}.doc-totals div:last-child{border-top:2px solid;font-size:18px;font-weight:bold}.doc-note{white-space:pre-wrap;margin-top:20px}@media print{body{margin:0;padding:0}}</style>'+doc(plan(),r)+'</html>','text/html;charset=utf-8','html')};
 document.querySelectorAll('.nav a').forEach(a=>a.onclick=()=>{document.querySelectorAll('.nav a').forEach(x=>x.classList.remove('active'));a.classList.add('active')});
